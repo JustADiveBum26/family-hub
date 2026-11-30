@@ -752,14 +752,28 @@ function BillMonthSummary({bills,nm,S,onClose}){
   </ModalOverlay>);
 }
 
+// Dropdown of known payees with a "+ New payee…" escape hatch to type one.
+// A <select> rather than a datalist because phone browsers show datalist
+// suggestions unreliably.
+function PayeePicker({value,onChange,payees,S}){
+  const [typing,setTyping]=useState(false);
+  if(typing||(value&&!payees.includes(value)))return(<div style={{display:"flex",gap:6}}>
+    <input style={{...S.input,minWidth:0}} autoFocus={typing} placeholder="New payee name" value={value||""} onChange={e=>onChange(e.target.value)}/>
+    {payees.length>0&&<button style={{...S.btnGhost,padding:"4px 10px",fontSize:12}} title="Pick from the list instead" onClick={()=>{setTyping(false);onChange("");}}>▾</button>}
+  </div>);
+  return(<select style={S.select} value={value||""} onChange={e=>{if(e.target.value==="__new"){setTyping(true);onChange("");}else onChange(e.target.value);}}>
+    <option value="">—</option>{payees.map(p=><option key={p} value={p}>{p}</option>)}<option value="__new">+ New payee…</option>
+  </select>);
+}
+
 // ── BILL CARD (top-level — must not be inside BillsTab) ──────────────────────
-function BillCard({bill,cats,today,profile,payAccounts,S,paying,payAccts,setPayAccts,startPay,confirmPay,cancelPay,onOpenYear,del,editingId,editForm,setEditForm,startEdit,saveEdit,cancelEdit}){
+function BillCard({bill,cats,payees,today,profile,payAccounts,S,paying,payAccts,setPayAccts,startPay,confirmPay,cancelPay,onOpenYear,del,editingId,editForm,setEditForm,startEdit,saveEdit,cancelEdit}){
   const nm={brad:profile.myName,maryBeth:profile.fianceName};
   if(editingId===bill.id)return(<div style={{...S.card,borderLeft:`4px solid ${S.T.accent}`,marginBottom:8}}>
     <EditFormCard S={S} title="Edit Bill" values={editForm} onChange={(k,v)=>setEditForm({...editForm,[k]:v})} onSave={()=>saveEdit(bill.id)} onCancel={cancelEdit}
       fields={[
         {key:"name",label:"Bill Name"},
-        {key:"payee",label:"Payee"},
+        {key:"payee",label:"Payee",render:(v,set)=><PayeePicker value={v} onChange={set} payees={payees} S={S}/>},
         {key:"category",label:"Category",type:"select",options:catOptions(cats,editForm.category)},
         {key:"owner",label:"Who Pays",type:"select",options:[{value:"shared",label:"Shared 50/50"},{value:"brad",label:nm.brad+" Only"},{value:"maryBeth",label:nm.maryBeth+" Only"}]},
         {key:"amount",label:"Amount",type:"number"},
@@ -829,6 +843,10 @@ function BillCard({bill,cats,today,profile,payAccounts,S,paying,payAccts,setPayA
 // ── BILLS TAB ─────────────────────────────────────────────────────────────────
 function BillsTab({bills,setBills,billHistory,setBillHistory,billTemplates,setBillTemplates,appSettings,setAppSettings,me,profile,payAccounts,S}){
   const cats=appSettings?.billCats?.length?appSettings.billCats:BILL_CATS;
+  // Until someone edits the payee list it's just every payee already in use;
+  // the first edit (or new payee typed) saves it as appSettings.billPayees.
+  const payees=[...(appSettings?.billPayees||new Set([...(billTemplates||[]).map(t=>t.payee),...bills.map(b=>b.payee)].map(p=>(p||"").trim()).filter(Boolean)))].sort((a,b)=>a.localeCompare(b));
+  const [newPayee,setNewPayee]=useState(""),[payeeEdit,setPayeeEdit]=useState(null);
   const blank={name:"",payee:"",category:cats[0],amount:"",dueDate:"",covers:"",notes:"",owner:"shared",paidFromBrad:"",paidFromMB:"",recurring:false,saveToList:true,alreadyPaid:false};
   const nm={brad:profile.myName,maryBeth:profile.fianceName};
   const [newCat,setNewCat]=useState(""),[catEdit,setCatEdit]=useState(null),[markMonth,setMarkMonth]=useState(null),[showSummary,setShowSummary]=useState(false);
@@ -846,6 +864,7 @@ function BillsTab({bills,setBills,billHistory,setBillHistory,billTemplates,setBi
   const saveEdit=id=>{
     if(!editForm.name||!editForm.amount||!editForm.dueDate)return;
     save(bills.map(b=>b.id===id?{...b,name:editForm.name,payee:editForm.payee,category:editForm.category,owner:editForm.owner,amount:+editForm.amount,dueDate:editForm.dueDate,covers:editForm.covers||"",notes:editForm.notes,recurring:!!editForm.recurring}:b));
+    rememberPayee(editForm.payee);
     setEditingId(null);
   };
   const cancelEdit=()=>setEditingId(null);
@@ -856,9 +875,20 @@ function BillsTab({bills,setBills,billHistory,setBillHistory,billTemplates,setBi
     const nb={...f,id:Date.now(),amount:+f.amount,bradPaid:false,bradPaidDate:null,maryBethPaid:false,maryBethPaidDate:null};
     if(alreadyPaid)payMany([...bills,nb],[{bill:nb,marks:unpaidMarks(nb)}]);else save([...bills,nb]);
     if(saveToList&&!inList(f.name))saveTpls([...(billTemplates||[]),templateFromBill(f)]);
+    rememberPayee(f.payee);
     setForm(blank);setShowForm(false);
   };
   const saveCats=u=>{if(!setAppSettings)return;const s={...(appSettings||{}),billCats:u};setAppSettings(s);store.save("fp2:appSettings",s);};
+  const savePayees=u=>{if(!setAppSettings)return;const s={...(appSettings||{}),billPayees:u};setAppSettings(s);store.save("fp2:appSettings",s);};
+  const rememberPayee=p=>{const v=(p||"").trim();if(v&&!payees.some(x=>sameName(x,v)))savePayees([...payees,v]);};
+  const addPayee=()=>{rememberPayee(newPayee);setNewPayee("");};
+  const renamePayee=()=>{
+    const {old,val}=payeeEdit,v=val.trim();setPayeeEdit(null);
+    if(!v||v===old||payees.some(p=>p!==old&&sameName(p,v)))return;
+    savePayees(payees.map(p=>p===old?v:p));
+    save(bills.map(b=>b.payee===old?{...b,payee:v}:b));
+    saveTpls((billTemplates||[]).map(t=>t.payee===old?{...t,payee:v}:t));
+  };
   const addCat=()=>{const v=newCat.trim();if(v&&!cats.some(c=>sameName(c,v)))saveCats([...cats,v]);setNewCat("");};
   const renameCat=()=>{
     const {old,val}=catEdit,v=val.trim();setCatEdit(null);
@@ -925,6 +955,7 @@ function BillsTab({bills,setBills,billHistory,setBillHistory,billTemplates,setBi
   const saveTplEdit=()=>{
     const v=tplEdit.v;if(!v.name?.trim())return;
     const t=templateFrom(v);
+    rememberPayee(t.payee);
     saveTpls(tplEdit.id==="new"?[...(billTemplates||[]),{...t,id:Date.now(),createdOn:todayISO(),skipped:[]}]:(billTemplates||[]).map(x=>x.id===tplEdit.id?{...x,...t}:x));
     setTplEdit(null);
   };
@@ -953,12 +984,12 @@ function BillsTab({bills,setBills,billHistory,setBillHistory,billTemplates,setBi
   const isOpenMonth=mk=>openMonths[mk]??(mk<=curMk||shown.some(b=>billMonth(b.dueDate)===mk&&daysUntil(b.dueDate,today)<=14));
   const histMonths=[...new Set(paidBills.map(b=>billMonth(b.dueDate)))].sort().reverse();
   const logMonth=h=>billMonth(h.dueDate||bills.find(b=>b.id===h.billId)?.dueDate);
-  const cardProps={cats,today,profile,payAccounts,S,paying,payAccts,setPayAccts,startPay,confirmPay,cancelPay,onOpenYear:setYearOf,del,editingId,editForm,setEditForm,startEdit,saveEdit,cancelEdit};
+  const cardProps={cats,payees,today,profile,payAccounts,S,paying,payAccts,setPayAccts,startPay,confirmPay,cancelPay,onOpenYear:setYearOf,del,editingId,editForm,setEditForm,startEdit,saveEdit,cancelEdit};
   const curName=monthLabel(curMk,{month:"long"});
   const ownerOpts=[{value:"shared",label:"Shared 50/50"},{value:"brad",label:nm.brad+" Only"},{value:"maryBeth",label:nm.maryBeth+" Only"}];
   const tplFields=[
     {key:"name",label:"Bill Name"},
-    {key:"payee",label:"Payee"},
+    {key:"payee",label:"Payee",render:(v,set)=><PayeePicker value={v} onChange={set} payees={payees} S={S}/>},
     {key:"category",label:"Category",type:"select",options:catOptions(cats,tplEdit?.v?.category)},
     {key:"owner",label:"Who Pays",type:"select",options:ownerOpts},
     {key:"amount",label:"Usual Amount",type:"number"},
@@ -972,7 +1003,6 @@ function BillsTab({bills,setBills,billHistory,setBillHistory,billTemplates,setBi
     {yearOf&&<BillYearView name={yearOf} bills={bills} S={S} onClose={()=>setYearOf(null)}/>}
     {showSummary&&<BillMonthSummary bills={bills} nm={nm} S={S} onClose={()=>setShowSummary(false)}/>}
     <datalist id="bill-names">{[...new Set([...templates.map(t=>t.name),...bills.map(b=>b.name)].filter(Boolean))].map(n=><option key={n} value={n}/>)}</datalist>
-    <datalist id="bill-payees">{[...new Set([...templates.map(t=>t.payee),...bills.map(b=>b.payee)].filter(Boolean))].map(n=><option key={n} value={n}/>)}</datalist>
     <div style={{...S.alert(S.T.accent),fontSize:14,color:S.T.text,lineHeight:1.6}}>
       <b>{curName}:</b> {thisPaid.length} of {thisMonth.length} bill{thisMonth.length===1?"":"s"} paid · {fmt(leftNow("brad")+leftNow("maryBeth"))} still to pay
       {earlier.length>0&&<span style={{color:S.T.sub}}> · {earlier.length} from earlier months not marked paid yet</span>}
@@ -1023,7 +1053,7 @@ function BillsTab({bills,setBills,billHistory,setBillHistory,billTemplates,setBi
           <button style={{...S.btn(),padding:"6px 14px",fontSize:12}} onClick={()=>setTplEdit({id:"new",v:{...blankTpl}})}>+ Add to List</button>
         </div>
       </div>
-      <div style={{fontSize:12,color:S.T.sub,marginBottom:12}}>Bills you pay regularly. Picking one fills in the Add Bill form (you can still change the amount and date). Monthly ones get a "not entered yet" reminder.</div>
+      <div style={{fontSize:12,color:S.T.sub,marginBottom:12}}>Bills you pay regularly. Picking one fills in the Add Bill form (you can still change the amount and date). Monthly ones get a "not entered yet" reminder. Your payee and category lists are at the bottom.</div>
       {tplEdit?.id==="new"&&tplForm}
       {templates.length===0&&tplEdit?.id!=="new"&&<div style={{color:S.T.sub,fontSize:13}}>Nothing saved yet.{importable.length>0?" Use Import to pull in the bills you already have.":""}</div>}
       {templates.map(t=>tplEdit?.id===t.id?<div key={t.id}>{tplForm}</div>:<div key={t.id} style={{...S.row,flexWrap:"wrap",gap:8,padding:"8px 0",borderBottom:`1px solid ${S.T.border}`}}>
@@ -1047,6 +1077,17 @@ function BillsTab({bills,setBills,billHistory,setBillHistory,billTemplates,setBi
         </div>
       </div>)}
       <div style={{marginTop:18}}>
+        <div style={S.label}>Payees</div>
+        <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}>
+          {payees.map(p=>payeeEdit?.old===p
+            ?<span key={p} style={{display:"inline-flex",gap:4,alignItems:"center"}}><input style={{...S.input,width:150,padding:"4px 8px",fontSize:12}} value={payeeEdit.val} autoFocus onChange={e=>setPayeeEdit({...payeeEdit,val:e.target.value})} onKeyDown={e=>e.key==="Enter"&&renamePayee()}/><button style={{...S.btn("#4CAF50"),padding:"4px 10px",fontSize:12}} onClick={renamePayee}>✓</button><button style={{...S.btnGhost,padding:"3px 8px",fontSize:12}} onClick={()=>setPayeeEdit(null)}>✕</button></span>
+            :<span key={p} style={{...chip,display:"inline-flex",gap:8,alignItems:"center",cursor:"default"}}><span style={{cursor:"pointer"}} title="Rename" onClick={()=>setPayeeEdit({old:p,val:p})}>{p}</span><span style={{cursor:"pointer",color:S.T.sub}} title="Remove" onClick={()=>savePayees(payees.filter(x=>x!==p))}>×</span></span>)}
+          <input style={{...S.input,width:150,padding:"4px 8px",fontSize:12}} placeholder="New payee" value={newPayee} onChange={e=>setNewPayee(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addPayee()}/>
+          <button style={{...S.btnGhost,padding:"4px 10px",fontSize:12}} onClick={addPayee}>+ Add</button>
+        </div>
+        <div style={{fontSize:11,color:S.T.sub,marginTop:6}}>Tap a payee to rename it (bills already using it update too). Removing one only takes it off the dropdown.</div>
+      </div>
+      <div style={{marginTop:18}}>
         <div style={S.label}>Categories</div>
         <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}>
           {cats.map(c=>catEdit?.old===c
@@ -1062,7 +1103,7 @@ function BillsTab({bills,setBills,billHistory,setBillHistory,billTemplates,setBi
       {templates.length>0&&<div style={{marginBottom:12}}><div style={S.label}>Fill in from My Bill List</div><select style={{...S.select,maxWidth:320}} value="" onChange={e=>{const t=templates.find(x=>String(x.id)===e.target.value);if(t)setForm(formFromTemplate(t));}}><option value="">Choose a saved bill…</option>{templates.map(t=><option key={t.id} value={t.id}>{t.name}{t.payee?` — ${t.payee}`:""}</option>)}</select></div>}
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:10,marginBottom:12}}>
         <div><div style={S.label}>Bill Name</div><input style={S.input} list="bill-names" placeholder="e.g. Electric Bill" value={form.name} onChange={e=>setName(e.target.value)}/></div>
-        <div><div style={S.label}>Payee</div><input style={S.input} list="bill-payees" placeholder="e.g. Ameren" value={form.payee} onChange={e=>setForm({...form,payee:e.target.value})}/></div>
+        <div><div style={S.label}>Payee</div><PayeePicker value={form.payee} onChange={v=>setForm({...form,payee:v})} payees={payees} S={S}/></div>
         <div><div style={S.label}>Category</div><select style={S.select} value={form.category} onChange={e=>setForm({...form,category:e.target.value})}>{catOptions(cats,form.category).map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></div>
         <div><div style={S.label}>Who Pays</div><select style={S.select} value={form.owner} onChange={e=>setForm({...form,owner:e.target.value})}>{ownerOpts.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></div>
         <div><div style={S.label}>Amount</div><input style={S.input} type="number" placeholder="0.00" value={form.amount} onChange={e=>setForm({...form,amount:e.target.value})}/></div>

@@ -73,7 +73,9 @@ function EditFormCard({title,fields,values,onChange,onSave,onCancel,S,columns="r
         const val=values[f.key];
         return(<div key={f.key} style={f.full?{gridColumn:"1/-1"}:undefined}>
           {f.type!=="checkbox"&&<div style={S.label}>{label}</div>}
-          {f.type==="select"
+          {f.render
+            ?f.render(val,v=>onChange(f.key,v))
+            :f.type==="select"
             ?<select style={S.select} value={val??""} onChange={e=>onChange(f.key,e.target.value)}>{f.options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select>
             :f.type==="days"
             ?<DayPills selected={val||[]} onToggle={d=>onChange(f.key,(val||[]).includes(d)?(val||[]).filter(x=>x!==d):[...(val||[]),d])} S={S}/>

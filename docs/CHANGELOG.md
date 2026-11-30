@@ -8,6 +8,16 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v74 — editable payee list, payee dropdowns
+My Bill List gets a Payees section, just above Categories, to add, rename
+(updates existing bills and saved bills) and remove. Stored as
+`appSettings.billPayees`; until first edited it's every payee already in
+use. The Payee field in Add Bill, Edit Bill and the saved-bill form is now
+a dropdown of that list with "+ New payee…" to type one. It replaces the
+v71 datalist, which phone browsers show unreliably. New payees typed
+anywhere are added to the list automatically. EditFormCard gained a
+`render` field option for custom inputs like this.
+
 ## v73 — calmer Bills tab, back-filling, home card, categories, month summary
 Removed all red OVERDUE styling from Bills. Past-due bills look like any
 other bill ("was due Oct 26"), earlier months use the normal header color,
