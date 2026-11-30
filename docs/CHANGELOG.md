@@ -8,6 +8,13 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v72 — "due in N days" counts are right all day
+`daysUntil()` measured from the current time and rounded up, so before noon
+every count was one too high ("6 days" for a bill 5 days out) and yesterday's
+bill showed as due today instead of overdue. Now compares noon to noon in
+whole calendar days, which also holds across daylight-saving changes. Fixes
+Bills (tab, banner, home cards), to-do due dates and the TV bills line.
+
 ## v71 — saved bill list, per-half paid buttons, "not entered yet" alert
 Removed v70's who-owes-whom balance and Settle Up: in this household marking
 your part paid already means it's handled. Shared bills now have one button

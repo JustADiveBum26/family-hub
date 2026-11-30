@@ -17,7 +17,7 @@ const TIMEOUT_MS=5*60*1000;
 const POINT_VALUE=0.10;
 // Bumped by hand alongside each commit's "vNN: ..." message, so the number
 // shown in the app (VersionBadge in shared.jsx) always matches git history.
-const APP_VERSION="71";
+const APP_VERSION="72";
 
 const THEMES={
   dark:{bg:"#0d0d08",card:"#141410",border:"#2a2a18",text:"#e8e0c8",sub:"#888",accent:GOLD,name:"Dark Gold"},
@@ -90,10 +90,10 @@ const isoDateForDayName=(dayName)=>{
   d.setDate(d.getDate()-((d.getDay()+6)%7)+idx);
   return localISO(d);
 };
-// Days from `from` until a "YYYY-MM-DD" date (negative = overdue). Centralizes
-// the `(due-now)/864e5` millisecond math that used to be hand-rolled at every
-// bill/chore/event due-date call site across the app.
-const daysUntil=(dateStr,from=new Date())=>Math.ceil((new Date(dateStr+"T12:00:00")-from)/864e5);
+// Whole calendar days from `from` until a "YYYY-MM-DD" date (negative =
+// overdue). Compares noon to noon: measuring from the current time made every
+// count one too high before noon (and DST shifts break plain day division).
+const daysUntil=(dateStr,from=new Date())=>Math.round((new Date(dateStr+"T12:00:00")-new Date(from.getFullYear(),from.getMonth(),from.getDate(),12))/864e5);
 // Whether a chore row for `id` (brad/maryBeth/bradyn) should show, per the
 // Settings > "show adult chores" toggles. Was reimplemented identically in
 // 4 different components before being centralized here.
