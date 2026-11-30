@@ -8,6 +8,23 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v70 — Bills tab reorganized by month, with who-owes-whom
+Open bills are grouped under month headers (overdue / this month / later;
+months more than 14 days out start collapsed), each card leads with a
+calendar-style date chip, and each header shows the month total plus each
+person's part. New optional "Covers (service month)" field, shown on cards,
+history and the log, carried forward on recurring bills. Top of the tab is a
+plain-English line ("November: 2 of 5 paid · $140 still to pay · Next up…")
+plus this-month tiles, replacing the all-time Paid/Owes tiles. Shared bills
+now ask "Who paid?" (Brad paid it / Mary Beth paid it / Each paid half) with
+a confirm step that spells out the result. Paying a shared bill in full
+records the other half as owed; a "Who owes whom" card totals it with a
+Settle Up form. Balance is computed from the payment log (`fp2:billHistory`,
+`owed` on entries, `type:"settle"` entries) so deleting bills never changes
+it; Undo removes that bill's log entries. History and the payment log are
+grouped by month. Tapping a bill name opens a 12-month view for that bill.
+Old data needs no migration: half-paid legacy bills still show per-half buttons.
+
 ## v69 — automatic layout checks before every deploy
 New Playwright suite (`tests/layout.spec.js`, run with `npx playwright test`)
 that builds the app and drives it offline in headless Chromium at phone
