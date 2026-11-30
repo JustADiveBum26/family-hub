@@ -8,6 +8,14 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v75 — deploy survives GitHub's artifact hiccups and re-runs
+The v74 deploy failed twice. Attempt 1: deploy-pages queried for the site
+artifact one second after upload and GitHub didn't list it yet. Attempt 2
+(the re-run) then found two "github-pages" artifacts, one per attempt, and
+refused. The Pages artifact is now named `github-pages-<run attempt>`, so
+re-runs never collide, and a failed deploy step waits 20s and retries once.
+Workflow-only; no app changes besides the version badge.
+
 ## v74 — editable payee list, payee dropdowns
 My Bill List gets a Payees section, just above Categories, to add, rename
 (updates existing bills and saved bills) and remove. Stored as
