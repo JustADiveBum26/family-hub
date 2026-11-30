@@ -8,6 +8,22 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v73 — calmer Bills tab, back-filling, home card, categories, month summary
+Removed all red OVERDUE styling from Bills. Past-due bills look like any
+other bill ("was due Oct 26"), earlier months use the normal header color,
+and the status line says "N from earlier months not marked paid yet".
+Usually these are bills that were paid but never entered. To record those:
+an "Already paid — just recording it" box on Add Bill sends the bill
+straight to History, and earlier-month headers get a "✓ Mark all paid"
+button with a confirm. Recurring rollover no longer creates copies for
+months already gone, and treats a same-named bill in the next month as
+the copy, so back-filling doesn't leave duplicates. The parents' home
+screens get a "🧾 My Bills" card (your unpaid parts, this month and earlier
+plus the next 2 weeks) replacing "Bills Due This Week". Bill categories can
+be edited in My Bill List, stored as `appSettings.billCats`; renaming
+updates existing bills and saved bills. New "🧾 Month Summary" window with
+month arrows, Copy as text, and Print (opens a plain black-on-white page).
+
 ## v72 — "due in N days" counts are right all day
 `daysUntil()` measured from the current time and rounded up, so before noon
 every count was one too high ("6 days" for a bill 5 days out) and yesterday's

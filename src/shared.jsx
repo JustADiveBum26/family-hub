@@ -374,11 +374,15 @@ function WeeklyChoreBoard({chores,setChores,choreLog,setChoreLog,appSettings,S})
 }
 
 // ── PERSONAL HOME SCREEN (Brad / Mary Beth / Bradyn) ─────────────────────────
-function PersonalHomeScreen({sharedTodos,onOpenTodos,currentUser,mealPlan,nextWeekPlan,bills,chores,setChores,choreLog,setChoreLog,messages,appSettings,events,setEvents,S}){
+function PersonalHomeScreen({sharedTodos,onOpenTodos,onOpenBills,currentUser,mealPlan,nextWeekPlan,bills,chores,setChores,choreLog,setChoreLog,messages,appSettings,events,setEvents,S}){
   const today=new Date(),tn=todayName();
   const tomorrowName=DAYS[(DAYS.indexOf(tn)+1)%7];
   const u=USERS.find(x=>x.key===currentUser);
-  const dueSoon=(bills||[]).filter(b=>{if(billPaid(b))return false;const dl=daysUntil(b.dueDate,today);return dl>=0&&dl<=7;});
+  // This parent's unpaid parts: anything due this month or earlier, plus the next 2 weeks.
+  const thisMk=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,"0")}`;
+  const myPart=b=>(!b.owner||b.owner==="shared")?b.amount/2:b.owner===currentUser?b.amount:0;
+  const myBills=(bills||[]).filter(b=>myPart(b)>0&&!(currentUser==="brad"?b.bradPaid:b.maryBethPaid)&&(b.dueDate.slice(0,7)<=thisMk||daysUntil(b.dueDate,today)<=14)).sort((a,b)=>a.dueDate<b.dueDate?-1:1);
+  const myTotal=myBills.reduce((s,b)=>s+myPart(b),0);
   const myOneOff=canShowChoreRow(appSettings,currentUser)?(chores||[]).filter(c=>c.assignee===currentUser&&!c.done&&(!c.days||c.days.length===0)):[];
   // On Sunday, "tomorrow" is next week's Monday.
   const todayMeals=mealPlan[tn]||{},tomorrowMeals=(DAYS.indexOf(tn)===6?(nextWeekPlan||{})[tomorrowName]:mealPlan[tomorrowName])||{};
@@ -402,18 +406,19 @@ function PersonalHomeScreen({sharedTodos,onOpenTodos,currentUser,mealPlan,nextWe
           {!tomorrowMeals.Breakfast&&!tomorrowMeals.Lunch&&!tomorrowMeals.Dinner&&<div style={{fontSize:12,color:S.T.sub}}>Nothing planned yet</div>}
         </div>
       </div>
-      {dueSoon.length>0&&<div style={S.card}>
-        <div style={S.h2}>Bills Due This Week</div>
-        {dueSoon.map(b=>{
-          const dl=daysUntil(b.dueDate,today);
-          const isShared=!b.owner||b.owner==="shared";
-          const amt=isShared?b.amount/2:b.amount;
-          const paid=isShared?(b.bradPaid&&b.maryBethPaid):b.owner==="brad"?b.bradPaid:b.maryBethPaid;
-          return(<div key={b.id} style={{...S.row,padding:"6px 0",borderBottom:`1px solid ${S.T.border}`}}>
-            <div><div style={{fontSize:13,color:S.T.text}}>{b.name}</div><div style={{fontSize:11,color:S.T.sub}}>{dl===0?"Today":dl===1?"Tomorrow":dl+" days"}</div></div>
-            <div style={{textAlign:"right"}}><div style={{fontFamily:"monospace",color:GOLD,fontWeight:"bold"}}>{fmt(amt)}</div><div style={{fontSize:10,color:paid?"#4CAF50":"#FF9800"}}>{paid?"Paid":"Pending"}</div></div>
-          </div>);
-        })}
+      {(bills||[]).length>0&&<div style={S.card}>
+        <div style={{...S.row,marginBottom:8}}><div style={{...S.h2,marginBottom:0,borderBottom:"none",paddingBottom:0}}>🧾 My Bills</div>{onOpenBills&&<button style={{...S.btnGhost,fontSize:11}} onClick={onOpenBills}>Open</button>}</div>
+        {myBills.length===0?<div style={{fontSize:12,color:S.T.sub}}>Nothing for you to pay right now ✓</div>:<>
+          <div style={{fontSize:12,color:S.T.sub,marginBottom:6}}>Your part: <b style={{color:GOLD,fontFamily:"monospace"}}>{fmt(myTotal)}</b></div>
+          {myBills.slice(0,6).map(b=>{
+            const dl=daysUntil(b.dueDate,today),md=new Date(b.dueDate+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric"});
+            return(<div key={b.id} style={{...S.row,padding:"5px 0",borderBottom:`1px solid ${S.T.border}`,gap:8}}>
+              <div><div style={{fontSize:13,color:S.T.text}}>{b.name}{(!b.owner||b.owner==="shared")&&<span style={{fontSize:11,color:S.T.sub}}> · your half</span>}</div><div style={{fontSize:11,color:S.T.sub}}>{dl===0?"Due today":dl===1?"Due tomorrow":dl>1?`Due ${md}`:`Was due ${md}`}</div></div>
+              <span style={{fontFamily:"monospace",color:GOLD,fontWeight:"bold"}}>{fmt(myPart(b))}</span>
+            </div>);
+          })}
+          {myBills.length>6&&<div style={{fontSize:11,color:S.T.sub,marginTop:6}}>+{myBills.length-6} more</div>}
+        </>}
       </div>}
       {sharedTodos&&<div style={S.card}>
         <div style={{...S.row,marginBottom:8}}><div style={{...S.h2,marginBottom:0,borderBottom:"none",paddingBottom:0}}>🤝 Shared To-Do</div><button style={{...S.btnGhost,fontSize:11}} onClick={onOpenTodos}>Open</button></div>
