@@ -652,30 +652,42 @@ function AdminPanel({auth,setAuth,S}){
   </>);
 }
 
-// ── BILLS — month-first view, who-owes-whom balance, per-bill year view ──────
+// ── BILLS — month-first view, saved bill list, per-bill year view ────────────
 const PCOL={brad:"#2196F3",maryBeth:"#E91E63"};
 const isSharedBill=b=>!b.owner||b.owner==="shared";
 const billMonth=iso=>(iso||"").slice(0,7);
 const monthLabel=(mk,opts={month:"long",year:"numeric"})=>mk?new Date(mk+"-01T12:00:00").toLocaleDateString("en-US",opts):"";
 const shiftMonth=(mk,n)=>{const d=new Date(mk+"-01T12:00:00");d.setMonth(d.getMonth()+n);return localISO(d).slice(0,7);};
+const monthsBetween=(from,to)=>{const [a,b]=from.split("-").map(Number),[c,d]=to.split("-").map(Number);return(c-a)*12+(d-b);};
+// Day `day` of month `mk`, clamped so "the 31st" lands on Feb 28 / Apr 30.
+const dateInMonth=(mk,day)=>{const [y,m]=mk.split("-").map(Number);return localISO(new Date(y,m-1,Math.min(day,new Date(y,m,0).getDate())));};
+const nextDueFor=day=>{const cur=billMonth(todayISO()),d=dateInMonth(cur,day);return d>=todayISO()?d:dateInMonth(shiftMonth(cur,1),day);};
+const ordinal=n=>{const s=["th","st","nd","rd"],v=n%100;return n+(s[(v-20)%10]||s[v]||s[0]);};
 const cents=n=>"$"+Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 const byDue=(a,b)=>a.dueDate<b.dueDate?-1:a.dueDate>b.dueDate?1:0;
-// Each person's share of a bill's cost, whoever actually fronted the money.
+const sameName=(a,b)=>(a||"").trim().toLowerCase()===(b||"").trim().toLowerCase();
 const partOf=(b,p)=>isSharedBill(b)?b.amount/2:b.owner===p?b.amount:0;
 const leftFor=(b,p)=>(p==="brad"?b.bradPaid:b.maryBethPaid)?0:partOf(b,p);
+// v70 briefly let one person pay a shared bill "in full" (paidBy); keep
+// crediting those to the payer so old history totals still read right.
 const paidOutBy=(b,p)=>b.paidBy?(b.paidBy===p?b.amount:0):(p==="brad"?b.bradPaid:b.maryBethPaid)?partOf(b,p):0;
-// Positive = Mary Beth owes Brad. Built from the payment log rather than the
-// bills list so "Delete All Paid" or deleting a bill never changes who owes whom.
-const owedBalance=log=>Math.round((log||[]).reduce((s,h)=>{const v=h.type==="settle"?h.amount:(h.owed||0);return s+(h.person==="brad"?v:-v);},0)*100)/100;
 const coverOptions=(dueDate,cur)=>{
   const mk=billMonth(dueDate)||billMonth(todayISO());
   const o=[{value:"",label:"—"},...[-2,-1,0,1].map(n=>{const m=shiftMonth(mk,n);return{value:m,label:monthLabel(m)};})];
   return cur&&!o.some(x=>x.value===cur)?[...o,{value:cur,label:monthLabel(cur)}]:o;
 };
+const COVER_RULES=[{value:"",label:"—"},{value:"-2",label:"2 months before it's due"},{value:"-1",label:"Month before it's due"},{value:"0",label:"Same month it's due"},{value:"1",label:"Month after it's due"}];
+const blankTpl={name:"",payee:"",category:"Utilities",owner:"shared",amount:"",dueDay:"",coversOffset:"",recurring:true};
+const formFromTemplate=(t,dueDate)=>{
+  const due=dueDate||(t.dueDay?nextDueFor(+t.dueDay):"");
+  return{name:t.name,payee:t.payee||"",category:t.category||"Utilities",owner:t.owner||"shared",amount:t.amount?String(t.amount):"",dueDate:due,covers:due&&t.coversOffset!==""&&t.coversOffset!=null?shiftMonth(billMonth(due),+t.coversOffset):"",notes:"",recurring:!!t.recurring,paidFromBrad:"",paidFromMB:"",saveToList:false};
+};
+const templateFrom=v=>({name:v.name.trim(),payee:v.payee||"",category:v.category||"Utilities",owner:v.owner||"shared",amount:+v.amount||0,dueDay:v.dueDay?Math.min(31,Math.max(1,Math.round(+v.dueDay))):"",coversOffset:v.coversOffset??"",recurring:!!v.recurring});
+const templateFromBill=b=>({...templateFrom({...b,dueDay:b.dueDate?+b.dueDate.slice(8,10):"",coversOffset:b.covers&&b.dueDate?String(monthsBetween(billMonth(b.dueDate),b.covers)):""}),id:Date.now()+Math.random(),createdOn:todayISO(),skipped:[]});
 
 function BillYearView({name,bills,S,onClose}){
-  const key=name.trim().toLowerCase(),cur=billMonth(todayISO());
-  const mine=bills.filter(b=>(b.name||"").trim().toLowerCase()===key);
+  const cur=billMonth(todayISO());
+  const mine=bills.filter(b=>sameName(b.name,name));
   const last=mine.reduce((m,b)=>billMonth(b.dueDate)>m?billMonth(b.dueDate):m,cur);
   const rows=Array.from({length:12},(_,i)=>shiftMonth(last,i-11)).map(mk=>{const bs=mine.filter(b=>billMonth(b.dueDate)===mk);return{mk,amt:bs.reduce((s,b)=>s+b.amount,0),n:bs.length,open:bs.some(b=>!billPaid(b))};});
   const max=Math.max(1,...rows.map(r=>r.amt)),had=rows.filter(r=>r.n>0),total=had.reduce((s,r)=>s+r.amt,0);
@@ -719,9 +731,8 @@ function BillCard({bill,today,profile,payAccounts,S,paying,payAccts,setPayAccts,
   const pbtn=c=>({padding:"7px 12px",borderRadius:7,border:`2px solid ${c}`,background:"transparent",color:c,fontSize:12,cursor:"pointer",fontFamily:"Georgia,serif",fontWeight:"bold"});
   const isPaying=paying&&paying.id===bill.id,mode=isPaying&&paying.mode;
   const who=!isPaying?[]:mode==="split"?["brad","maryBeth"]:[mode];
-  const other=p=>p==="brad"?"maryBeth":"brad";
-  const fullPay=isPaying&&shared&&mode!=="split"&&!halfDone;
-  const sentence=!isPaying?"":mode==="split"?`Each of you paid ${cents(bill.amount/2)} — nobody owes anybody.`:fullPay?`${nm[mode]} paid the full ${cents(bill.amount)}, so ${nm[other(mode)]} owes ${nm[mode]} ${cents(bill.amount/2)}.`:shared?`${nm[mode]}'s half: ${cents(bill.amount/2)}.`:`${nm[mode]} paid ${cents(bill.amount)}.`;
+  const finishes=isPaying&&(!shared||mode==="split"||halfDone);
+  const sentence=!isPaying?"":(mode==="split"?`Mark both halves (${cents(bill.amount/2)} each) as paid.`:shared?`Mark ${nm[mode]}'s half (${cents(bill.amount/2)}) as paid.`:`Mark ${nm[mode]}'s ${cents(bill.amount)} as paid.`)+(finishes?" That finishes this bill — it moves to History.":"");
   return(<div style={{...S.card,borderLeft:`4px solid ${isOver?"#f44336":isSoon?"#FF9800":S.T.border}`,marginBottom:8,display:"flex",gap:12,alignItems:"flex-start"}}>
     <div style={{flexShrink:0,width:50,textAlign:"center",border:`1px solid ${chipC}66`,borderRadius:8,overflow:"hidden"}}>
       <div style={{background:chipC+"22",color:chipC,fontSize:11,fontWeight:"bold",fontFamily:"monospace",padding:"2px 0",letterSpacing:"0.08em"}}>{due.toLocaleDateString("en-US",{month:"short"}).toUpperCase()}</div>
@@ -756,13 +767,10 @@ function BillCard({bill,today,profile,payAccounts,S,paying,payAccts,setPayAccts,
             <button style={{...S.btnGhost,padding:"6px 12px",fontSize:12}} onClick={cancelPay}>Cancel</button>
           </div>
         </>:<div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
-          {shared&&!halfDone&&<><span style={{fontSize:12,color:S.T.sub}}>Who paid?</span>
-            <button style={pbtn(PCOL.brad)} onClick={()=>startPay(bill.id,"brad")}>{nm.brad} paid it</button>
-            <button style={pbtn(PCOL.maryBeth)} onClick={()=>startPay(bill.id,"maryBeth")}>{nm.maryBeth} paid it</button>
-            <button style={pbtn(S.T.sub)} onClick={()=>startPay(bill.id,"split")}>Each paid half</button></>}
-          {halfDone&&["brad","maryBeth"].map(p=>(p==="brad"?bill.bradPaid:bill.maryBethPaid)
+          {shared&&["brad","maryBeth"].map(p=>(p==="brad"?bill.bradPaid:bill.maryBethPaid)
             ?<span key={p} style={{fontSize:12,color:"#4CAF50"}}>✓ {nm[p]}'s half paid {p==="brad"?bill.bradPaidDate:bill.maryBethPaidDate}</span>
-            :<button key={p} style={pbtn(PCOL[p])} onClick={()=>startPay(bill.id,p)}>Mark {nm[p]}'s half paid — {fmt(bill.amount/2)}</button>)}
+            :<button key={p} style={pbtn(PCOL[p])} onClick={()=>startPay(bill.id,p)}>{nm[p]}'s half — {fmt(bill.amount/2)}</button>)}
+          {shared&&!halfDone&&<button style={pbtn(S.T.sub)} onClick={()=>startPay(bill.id,"split")}>Both paid</button>}
           {!shared&&<button style={pbtn(PCOL[bill.owner])} onClick={()=>startPay(bill.id,bill.owner)}>Mark paid — {fmt(bill.amount)}</button>}
           <div style={{marginLeft:"auto",display:"flex",gap:6}}>
             <button style={{...S.btnGhost,padding:"5px 12px",fontSize:12}} onClick={()=>startEdit(bill)}>✏ Edit</button>
@@ -775,24 +783,38 @@ function BillCard({bill,today,profile,payAccounts,S,paying,payAccts,setPayAccts,
 }
 
 // ── BILLS TAB ─────────────────────────────────────────────────────────────────
-function BillsTab({bills,setBills,billHistory,setBillHistory,profile,payAccounts,S}){
-  const blank={name:"",payee:"",category:"Utilities",amount:"",dueDate:"",covers:"",notes:"",owner:"shared",paidFromBrad:"",paidFromMB:"",recurring:false};
+function BillsTab({bills,setBills,billHistory,setBillHistory,billTemplates,setBillTemplates,me,profile,payAccounts,S}){
+  const blank={name:"",payee:"",category:"Utilities",amount:"",dueDate:"",covers:"",notes:"",owner:"shared",paidFromBrad:"",paidFromMB:"",recurring:false,saveToList:true};
   const nm={brad:profile.myName,maryBeth:profile.fianceName};
+  const templates=[...(billTemplates||[])].sort((a,b)=>a.name.localeCompare(b.name));
   const [form,setForm]=useState(blank),[showForm,setShowForm]=useState(false),[showHistory,setShowHistory]=useState(false),[clearConfirm,setClearConfirm]=useState(false);
   const [editingId,setEditingId]=useState(null),[editForm,setEditForm]=useState({});
   const [paying,setPaying]=useState(null),[payAccts,setPayAccts]=useState({});
-  const [settle,setSettle]=useState(null),[yearOf,setYearOf]=useState(null);
+  const [yearOf,setYearOf]=useState(null),[onlyMine,setOnlyMine]=useState(false);
+  const [showList,setShowList]=useState(false),[tplEdit,setTplEdit]=useState(null);
   const [openMonths,setOpenMonths]=useState({}),[openHist,setOpenHist]=useState({});
   const save=u=>{setBills(u);store.save("fp2:bills",u);};
   const saveHistory=u=>{setBillHistory(u);store.save("fp2:billHistory",u);};
-  const startEdit=b=>{setEditingId(b.id);setEditForm({name:b.name,payee:b.payee||"",category:b.category,owner:b.owner||"shared",amount:String(b.amount),dueDate:b.dueDate,covers:b.covers||"",notes:b.notes||"",recurring:!!b.recurring});};
+  const saveTpls=u=>{setBillTemplates(u);store.save("fp2:billTemplates",u);};
+  const startEdit=b=>{setEditingId(b.id);setPaying(null);setEditForm({name:b.name,payee:b.payee||"",category:b.category,owner:b.owner||"shared",amount:String(b.amount),dueDate:b.dueDate,covers:b.covers||"",notes:b.notes||"",recurring:!!b.recurring});};
   const saveEdit=id=>{
     if(!editForm.name||!editForm.amount||!editForm.dueDate)return;
     save(bills.map(b=>b.id===id?{...b,name:editForm.name,payee:editForm.payee,category:editForm.category,owner:editForm.owner,amount:+editForm.amount,dueDate:editForm.dueDate,covers:editForm.covers||"",notes:editForm.notes,recurring:!!editForm.recurring}:b));
     setEditingId(null);
   };
   const cancelEdit=()=>setEditingId(null);
-  const addBill=()=>{if(!form.name||!form.amount||!form.dueDate)return;save([...bills,{...form,id:Date.now(),amount:+form.amount,bradPaid:false,bradPaidDate:null,maryBethPaid:false,maryBethPaidDate:null,paidBy:null}]);setForm(blank);setShowForm(false);};
+  const inList=n=>templates.some(t=>sameName(t.name,n));
+  const addBill=()=>{
+    if(!form.name||!form.amount||!form.dueDate)return;
+    const {saveToList,...f}=form;
+    save([...bills,{...f,id:Date.now(),amount:+f.amount,bradPaid:false,bradPaidDate:null,maryBethPaid:false,maryBethPaidDate:null}]);
+    if(saveToList&&!inList(f.name))saveTpls([...(billTemplates||[]),templateFromBill(f)]);
+    setForm(blank);setShowForm(false);
+  };
+  const openAddFrom=(t,due)=>{setForm(formFromTemplate(t,due));setShowForm(true);setShowList(false);};
+  // Picking a saved name from the suggestions fills the rest of the form, but
+  // only while it's still blank so it never overwrites something typed.
+  const setName=v=>{const t=templates.find(x=>sameName(x.name,v));setForm(t&&!form.payee&&!form.amount&&!form.dueDate?formFromTemplate(t):{...form,name:v});};
   // Auto-roll recurring bills forward: once a "repeats monthly" bill is fully
   // paid (and thus archived to History), create next month's copy so it
   // doesn't have to be manually re-added every month — same pattern as
@@ -816,18 +838,12 @@ function BillsTab({bills,setBills,billHistory,setBillHistory,profile,payAccounts
   },[]);
   const startPay=(id,mode)=>{setPaying({id,mode});setPayAccts({});setEditingId(null);};
   const cancelPay=()=>{setPaying(null);setPayAccts({});};
-  // A shared bill one person paid in full logs `owed` (the other half) on the
-  // payer's log entry; owedBalance() sums those into who-owes-whom.
   const confirmPay=()=>{
     const bill=bills.find(b=>b.id===paying?.id);if(!bill){cancelPay();return;}
-    const {mode}=paying,d=new Date().toLocaleDateString(),shared=isSharedBill(bill);
-    const full=shared&&mode!=="split"&&!bill.bradPaid&&!bill.maryBethPaid;
-    const marks=mode==="split"||full?["brad","maryBeth"]:[mode];
+    const marks=paying.mode==="split"?["brad","maryBeth"]:[paying.mode],d=new Date().toLocaleDateString();
     let nb={...bill};
     marks.forEach(p=>{nb=p==="brad"?{...nb,bradPaid:true,bradPaidDate:d,paidFromBrad:payAccts.brad||nb.paidFromBrad||""}:{...nb,maryBethPaid:true,maryBethPaidDate:d,paidFromMB:payAccts.maryBeth||nb.paidFromMB||""};});
-    if(full)nb.paidBy=mode;
-    const base={billName:bill.name,date:d,billId:bill.id,dueDate:bill.dueDate,covers:bill.covers||""};
-    const entries=full?[{...base,id:Date.now(),person:mode,amount:bill.amount,owed:bill.amount/2}]:(mode==="split"?["brad","maryBeth"]:[mode]).map((p,i)=>({...base,id:Date.now()+i,person:p,amount:partOf(bill,p)}));
+    const entries=marks.map((p,i)=>({id:Date.now()+i,billName:bill.name,person:p,amount:partOf(bill,p),date:d,billId:bill.id,dueDate:bill.dueDate,covers:bill.covers||""}));
     const updated=bills.map(b=>b.id===bill.id?nb:b);
     save(nb.recurring&&billPaid(nb)?rollForwardRecurring(updated):updated);
     saveHistory([...entries,...billHistory]);
@@ -838,13 +854,26 @@ function BillsTab({bills,setBills,billHistory,setBillHistory,profile,payAccounts
     saveHistory(billHistory.filter(h=>h.billId!==id));
   };
   const del=id=>save(bills.filter(b=>b.id!==id));
-  const bal=owedBalance(billHistory),even=Math.abs(bal)<0.01;
-  const debtor=bal>0?"maryBeth":"brad",creditor=bal>0?"brad":"maryBeth";
-  const recordSettle=()=>{const a=Math.round(+settle.amount*100)/100;if(!(a>0))return;saveHistory([{id:Date.now(),type:"settle",person:settle.from,amount:a,date:new Date().toLocaleDateString(),billName:"Settle up"},...billHistory]);setSettle(null);};
+  const saveTplEdit=()=>{
+    const v=tplEdit.v;if(!v.name?.trim())return;
+    const t=templateFrom(v);
+    saveTpls(tplEdit.id==="new"?[...(billTemplates||[]),{...t,id:Date.now(),createdOn:todayISO(),skipped:[]}]:(billTemplates||[]).map(x=>x.id===tplEdit.id?{...x,...t}:x));
+    setTplEdit(null);
+  };
+  const importable=[...new Map([...bills].sort(byDue).filter(b=>b.name&&!inList(b.name)).map(b=>[b.name.trim().toLowerCase(),b])).values()];
   const today=new Date(),curMk=billMonth(todayISO());
+  // Monthly saved bills with nothing entered for this month (or next month,
+  // once it's within 2 weeks). Checks the payment log too so bills cleared by
+  // "Delete All Paid" don't get flagged as missing.
+  const missing=templates.filter(t=>t.recurring&&t.dueDay).flatMap(t=>[curMk,shiftMonth(curMk,1)]
+    .filter(mk=>!(t.skipped||[]).includes(mk))
+    .map(mk=>({t,mk,due:dateInMonth(mk,+t.dueDay)}))
+    .filter(x=>x.due>=(t.createdOn||"")&&daysUntil(x.due,today)<=14&&!bills.some(b=>sameName(b.name,t.name)&&billMonth(b.dueDate)===x.mk)&&!billHistory.some(h=>sameName(h.billName,t.name)&&billMonth(h.dueDate)===x.mk)));
+  const skipMissing=x=>saveTpls((billTemplates||[]).map(t=>t.id===x.t.id?{...t,skipped:[...(t.skipped||[]),x.mk]}:t));
   // Fully paid bills are archived: they only appear in History, and never count
   // toward the open lists or the still-to-pay totals.
   const active=bills.filter(b=>!billPaid(b)).sort(byDue);
+  const shown=onlyMine&&me?active.filter(b=>leftFor(b,me)>0):active;
   const paidBills=bills.filter(billPaid).sort((a,b)=>byDue(b,a));
   const thisMonth=bills.filter(b=>billMonth(b.dueDate)===curMk),thisPaid=thisMonth.filter(billPaid);
   const thisTotal=thisMonth.reduce((s,b)=>s+b.amount,0),thisPaidAmt=thisPaid.reduce((s,b)=>s+b.amount,0);
@@ -852,20 +881,45 @@ function BillsTab({bills,setBills,billHistory,setBillHistory,profile,payAccounts
   const overdue=active.filter(b=>daysUntil(b.dueDate,today)<0);
   const next=active.find(b=>daysUntil(b.dueDate,today)>=0);
   const leftNow=p=>openNow.reduce((s,b)=>s+leftFor(b,p),0);
-  const months=[...new Set(active.map(b=>billMonth(b.dueDate)))].sort();
-  const isOpenMonth=mk=>openMonths[mk]??(mk<=curMk||active.some(b=>billMonth(b.dueDate)===mk&&daysUntil(b.dueDate,today)<=14));
+  const months=[...new Set(shown.map(b=>billMonth(b.dueDate)))].sort();
+  const isOpenMonth=mk=>openMonths[mk]??(mk<=curMk||shown.some(b=>billMonth(b.dueDate)===mk&&daysUntil(b.dueDate,today)<=14));
   const histMonths=[...new Set(paidBills.map(b=>billMonth(b.dueDate)))].sort().reverse();
   const logMonth=h=>billMonth(h.dueDate||bills.find(b=>b.id===h.billId)?.dueDate);
   const cardProps={today,profile,payAccounts,S,paying,payAccts,setPayAccts,startPay,confirmPay,cancelPay,onOpenYear:setYearOf,del,editingId,editForm,setEditForm,startEdit,saveEdit,cancelEdit};
   const curName=monthLabel(curMk,{month:"long"});
+  const ownerOpts=[{value:"shared",label:"Shared 50/50"},{value:"brad",label:nm.brad+" Only"},{value:"maryBeth",label:nm.maryBeth+" Only"}];
+  const tplFields=[
+    {key:"name",label:"Bill Name"},
+    {key:"payee",label:"Payee"},
+    {key:"category",label:"Category",type:"select",options:BILL_CATS.map(c=>({value:c,label:c}))},
+    {key:"owner",label:"Who Pays",type:"select",options:ownerOpts},
+    {key:"amount",label:"Usual Amount",type:"number"},
+    {key:"dueDay",label:"Usually Due (day of month)",type:"number"},
+    {key:"coversOffset",label:"Covers",type:"select",options:COVER_RULES},
+    {key:"recurring",label:"Monthly — remind us if it hasn't been entered, and auto-create next month's bill once paid",type:"checkbox",full:true},
+  ];
+  const tplForm=<div style={{...S.cardSm,borderLeft:`4px solid ${S.T.accent}`}}><EditFormCard S={S} compact title={tplEdit?.id==="new"?"Add to My Bill List":"Edit Saved Bill"} values={tplEdit?.v||{}} onChange={(k,v)=>setTplEdit({...tplEdit,v:{...tplEdit.v,[k]:v}})} onSave={saveTplEdit} onCancel={()=>setTplEdit(null)} fields={tplFields}/></div>;
+  const chip={padding:"5px 11px",borderRadius:16,border:`1px solid ${S.T.border}`,background:"transparent",color:S.T.text,fontSize:12,cursor:"pointer",fontFamily:"Georgia,serif"};
   return(<>
     {yearOf&&<BillYearView name={yearOf} bills={bills} S={S} onClose={()=>setYearOf(null)}/>}
+    <datalist id="bill-names">{[...new Set([...templates.map(t=>t.name),...bills.map(b=>b.name)].filter(Boolean))].map(n=><option key={n} value={n}/>)}</datalist>
+    <datalist id="bill-payees">{[...new Set([...templates.map(t=>t.payee),...bills.map(b=>b.payee)].filter(Boolean))].map(n=><option key={n} value={n}/>)}</datalist>
     <div style={{...S.alert(overdue.length?"#f44336":S.T.accent),fontSize:14,color:S.T.text,lineHeight:1.6}}>
       <b>{curName}:</b> {thisPaid.length} of {thisMonth.length} bill{thisMonth.length===1?"":"s"} paid · {fmt(leftNow("brad")+leftNow("maryBeth"))} still to pay
       {overdue.length>0&&<span style={{color:"#f44336"}}> · ⚠ {overdue.length} overdue ({fmt(overdue.reduce((s,b)=>s+b.amount,0))})</span>}
       {next&&<div style={{fontSize:12,color:S.T.sub}}>Next up: <b style={{color:S.T.text}}>{next.name}</b> {fmt(next.amount)} on {new Date(next.dueDate+"T12:00:00").toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})}</div>}
     </div>
-    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:10,marginBottom:10}}>
+    {missing.length>0&&<div style={{...S.alert("#9C27B0")}}>
+      <div style={{fontSize:14,fontWeight:"bold",color:S.T.text,marginBottom:4}}>📭 Not entered yet</div>
+      {missing.map(x=><div key={x.t.id+x.mk} style={{...S.row,flexWrap:"wrap",gap:8,padding:"5px 0",borderTop:`1px solid #9C27B033`}}>
+        <span style={{fontSize:13,color:S.T.text}}><b>{x.t.name}</b> for {monthLabel(x.mk,{month:"long"})} <span style={{color:S.T.sub}}>— usually due the {ordinal(+x.t.dueDay)}{x.t.amount?`, about ${fmt(x.t.amount)}`:""}</span></span>
+        <div style={{display:"flex",gap:6}}>
+          <button style={{...S.btn("#9C27B0"),padding:"5px 12px",fontSize:12}} onClick={()=>openAddFrom(x.t,x.due)}>+ Add</button>
+          <button style={{...S.btnGhost,padding:"4px 10px",fontSize:12}} onClick={()=>skipMissing(x)} title="No bill this month — stop reminding">Skip {monthLabel(x.mk,{month:"short"})}</button>
+        </div>
+      </div>)}
+    </div>}
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:10,marginBottom:14}}>
       <div style={{...S.card,marginBottom:0,borderTop:`3px solid ${GOLD}`}}>
         <div style={S.label}>{curName} bills</div>
         <div style={{fontSize:16,color:GOLD,fontFamily:"monospace",fontWeight:"bold"}}>{fmt(thisTotal)}</div>
@@ -878,48 +932,78 @@ function BillsTab({bills,setBills,billHistory,setBillHistory,profile,payAccounts
         <div style={{fontSize:11,color:S.T.sub}}>{curName}{overdue.length?" + overdue":""}</div>
       </div>)}
     </div>
-    <div style={{...S.card,borderLeft:`4px solid ${even?"#4CAF50":PCOL[creditor]}`}}>
-      <div style={{...S.row,flexWrap:"wrap",gap:10}}>
-        <div>
-          <div style={S.label}>Who owes whom</div>
-          <div style={{fontSize:18,fontWeight:"bold",color:even?"#4CAF50":S.T.text}}>{even?"You're even ✓":<>{nm[debtor]} owes {nm[creditor]} <span style={{fontFamily:"monospace",color:PCOL[creditor]}}>{cents(bal)}</span></>}</div>
-          <div style={{fontSize:11,color:S.T.sub,marginTop:2}}>Adds up when one of you pays a shared bill in full. Record a settle-up when money changes hands.</div>
-        </div>
-        <button style={settle?S.btnGhost:S.btn()} onClick={()=>setSettle(settle?null:{from:even?"maryBeth":debtor,amount:even?"":String(Math.abs(bal))})}>{settle?"Cancel":"Settle up"}</button>
-      </div>
-      {settle&&<div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",marginTop:12,paddingTop:12,borderTop:`1px solid ${S.T.border}`,fontSize:13,color:S.T.text}}>
-        <select style={{...S.select,maxWidth:150}} value={settle.from} onChange={e=>setSettle({...settle,from:e.target.value})}><option value="maryBeth">{nm.maryBeth}</option><option value="brad">{nm.brad}</option></select>
-        <span>paid {nm[settle.from==="brad"?"maryBeth":"brad"]}</span>
-        <input style={{...S.input,maxWidth:120}} type="number" placeholder="0.00" value={settle.amount} onChange={e=>setSettle({...settle,amount:e.target.value})}/>
-        <button style={{...S.btn("#4CAF50"),padding:"8px 16px",fontSize:13}} onClick={recordSettle}>Record</button>
-      </div>}
-    </div>
-    <div style={{...S.row,margin:"4px 0 6px",flexWrap:"wrap",gap:8}}>
+    <div style={{...S.row,margin:"4px 0 8px",flexWrap:"wrap",gap:8}}>
       <div style={{fontSize:15,color:S.T.accent}}>Open Bills</div>
-      <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button style={S.btnGhost} onClick={()=>setShowHistory(!showHistory)}>{showHistory?"Hide History":`History${paidBills.length>0?` (${paidBills.length})`:""}`}</button><button style={S.btn()} onClick={()=>setShowForm(!showForm)}>{showForm?"Cancel":"+ Add Bill"}</button></div>
+      <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+        {me&&<button style={onlyMine?{...S.btn(PCOL[me])}:S.btnGhost} onClick={()=>setOnlyMine(!onlyMine)}>{onlyMine?`✓ Only ${nm[me]}'s`:"Only mine"}</button>}
+        <button style={S.btnGhost} onClick={()=>{setShowList(!showList);setTplEdit(null);}}>{showList?"Hide List":`📋 My Bill List${templates.length?` (${templates.length})`:""}`}</button>
+        <button style={S.btnGhost} onClick={()=>setShowHistory(!showHistory)}>{showHistory?"Hide History":`History${paidBills.length>0?` (${paidBills.length})`:""}`}</button>
+        <button style={S.btn()} onClick={()=>{setForm(blank);setShowForm(!showForm);}}>{showForm?"Cancel":"+ Add Bill"}</button>
+      </div>
     </div>
+    {!showForm&&templates.length>0&&<div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center",marginBottom:12}}>
+      <span style={{fontSize:12,color:S.T.sub,marginRight:2}}>Quick add:</span>
+      {templates.map(t=><button key={t.id} style={chip} onClick={()=>openAddFrom(t)}>+ {t.name}</button>)}
+    </div>}
+    {showList&&<div style={S.card}>
+      <div style={{...S.h2,...S.row,flexWrap:"wrap",gap:8}}>
+        <span>My Bill List ({templates.length})</span>
+        <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+          {importable.length>0&&<button style={{...S.btnGhost,padding:"5px 12px",fontSize:12}} onClick={()=>saveTpls([...(billTemplates||[]),...importable.map(templateFromBill)])}>Import {importable.length} from existing bills</button>}
+          <button style={{...S.btn(),padding:"6px 14px",fontSize:12}} onClick={()=>setTplEdit({id:"new",v:{...blankTpl}})}>+ Add to List</button>
+        </div>
+      </div>
+      <div style={{fontSize:12,color:S.T.sub,marginBottom:12}}>Bills you pay regularly. Picking one fills in the Add Bill form (you can still change the amount and date). Monthly ones get a "not entered yet" reminder.</div>
+      {tplEdit?.id==="new"&&tplForm}
+      {templates.length===0&&tplEdit?.id!=="new"&&<div style={{color:S.T.sub,fontSize:13}}>Nothing saved yet.{importable.length>0?" Use Import to pull in the bills you already have.":""}</div>}
+      {templates.map(t=>tplEdit?.id===t.id?<div key={t.id}>{tplForm}</div>:<div key={t.id} style={{...S.row,flexWrap:"wrap",gap:8,padding:"8px 0",borderBottom:`1px solid ${S.T.border}`}}>
+        <div style={{minWidth:0}}>
+          <div style={{display:"flex",gap:6,alignItems:"center",flexWrap:"wrap"}}>
+            <span style={{fontSize:14,color:S.T.text,fontWeight:"bold"}}>{t.name}</span>
+            {isSharedBill(t)?<span style={S.tag(GOLD)}>Shared 50/50</span>:<span style={S.tag(PCOL[t.owner])}>{nm[t.owner]} only</span>}
+            {t.recurring&&<span style={S.tag("#9C27B0")}>⟳ Monthly</span>}
+          </div>
+          <div style={{fontSize:11,color:S.T.sub,marginTop:3,display:"flex",gap:10,flexWrap:"wrap"}}>
+            {t.payee&&<span>{t.payee}</span>}<span>{t.category}</span>
+            {t.amount>0&&<span>usually {fmt(t.amount)}</span>}
+            {t.dueDay&&<span>due the {ordinal(+t.dueDay)}</span>}
+            {t.coversOffset!==""&&t.coversOffset!=null&&<span>covers {(COVER_RULES.find(r=>r.value===String(t.coversOffset))?.label||"").toLowerCase()}</span>}
+          </div>
+        </div>
+        <div style={{display:"flex",gap:6}}>
+          <button style={{...S.btn(),padding:"5px 12px",fontSize:12}} onClick={()=>openAddFrom(t)}>+ Add Bill</button>
+          <button style={{...S.btnGhost,padding:"5px 10px",fontSize:12}} onClick={()=>setTplEdit({id:t.id,v:{...t,amount:t.amount?String(t.amount):"",dueDay:t.dueDay?String(t.dueDay):"",coversOffset:t.coversOffset==null?"":String(t.coversOffset)}})}>✏</button>
+          <button style={S.btnDanger} onClick={()=>saveTpls((billTemplates||[]).filter(x=>x.id!==t.id))}>✕</button>
+        </div>
+      </div>)}
+    </div>}
     {showForm&&<div style={S.card}><div style={S.h2}>New Bill</div>
+      {templates.length>0&&<div style={{marginBottom:12}}><div style={S.label}>Fill in from My Bill List</div><select style={{...S.select,maxWidth:320}} value="" onChange={e=>{const t=templates.find(x=>String(x.id)===e.target.value);if(t)setForm(formFromTemplate(t));}}><option value="">Choose a saved bill…</option>{templates.map(t=><option key={t.id} value={t.id}>{t.name}{t.payee?` — ${t.payee}`:""}</option>)}</select></div>}
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:10,marginBottom:12}}>
-        <div><div style={S.label}>Bill Name</div><input style={S.input} placeholder="e.g. Electric Bill" value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></div>
-        <div><div style={S.label}>Payee</div><input style={S.input} placeholder="e.g. Ameren" value={form.payee} onChange={e=>setForm({...form,payee:e.target.value})}/></div>
+        <div><div style={S.label}>Bill Name</div><input style={S.input} list="bill-names" placeholder="e.g. Electric Bill" value={form.name} onChange={e=>setName(e.target.value)}/></div>
+        <div><div style={S.label}>Payee</div><input style={S.input} list="bill-payees" placeholder="e.g. Ameren" value={form.payee} onChange={e=>setForm({...form,payee:e.target.value})}/></div>
         <div><div style={S.label}>Category</div><select style={S.select} value={form.category} onChange={e=>setForm({...form,category:e.target.value})}>{BILL_CATS.map(c=><option key={c}>{c}</option>)}</select></div>
-        <div><div style={S.label}>Who Pays</div><select style={S.select} value={form.owner} onChange={e=>setForm({...form,owner:e.target.value})}><option value="shared">Shared 50/50</option><option value="brad">{nm.brad} Only</option><option value="maryBeth">{nm.maryBeth} Only</option></select></div>
+        <div><div style={S.label}>Who Pays</div><select style={S.select} value={form.owner} onChange={e=>setForm({...form,owner:e.target.value})}>{ownerOpts.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></div>
         <div><div style={S.label}>Amount</div><input style={S.input} type="number" placeholder="0.00" value={form.amount} onChange={e=>setForm({...form,amount:e.target.value})}/></div>
         <div><div style={S.label}>Due Date</div><input style={S.input} type="date" value={form.dueDate} onChange={e=>setForm({...form,dueDate:e.target.value})}/></div>
         <div><div style={S.label}>Covers (service month)</div><select style={S.select} value={form.covers} onChange={e=>setForm({...form,covers:e.target.value})}>{coverOptions(form.dueDate,form.covers).map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></div>
         <div><div style={S.label}>Notes</div><input style={S.input} placeholder="Any notes..." value={form.notes} onChange={e=>setForm({...form,notes:e.target.value})}/></div>
       </div>
-      <label style={{display:"flex",gap:8,alignItems:"center",marginBottom:14,cursor:"pointer",fontSize:13,color:S.T.text}}>
+      <label style={{display:"flex",gap:8,alignItems:"center",marginBottom:8,cursor:"pointer",fontSize:13,color:S.T.text}}>
         <input type="checkbox" checked={form.recurring} onChange={e=>setForm({...form,recurring:e.target.checked})} style={{width:16,height:16,cursor:"pointer"}}/>
         Repeats monthly — auto-create next month's bill once this one's paid
       </label>
-      <button style={{...S.btn(),padding:"9px 22px"}} onClick={addBill}>Add Bill</button>
+      {form.name.trim()&&!inList(form.name)&&<label style={{display:"flex",gap:8,alignItems:"center",marginBottom:8,cursor:"pointer",fontSize:13,color:S.T.text}}>
+        <input type="checkbox" checked={form.saveToList} onChange={e=>setForm({...form,saveToList:e.target.checked})} style={{width:16,height:16,cursor:"pointer"}}/>
+        Save "{form.name.trim()}" to My Bill List for next time
+      </label>}
+      <button style={{...S.btn(),padding:"9px 22px",marginTop:6}} onClick={addBill}>Add Bill</button>
     </div>}
     {showHistory&&<div style={S.card}>
       <div style={{...S.h2,...S.row,flexWrap:"wrap",gap:8}}>
         <span>Paid Bills by Month ({paidBills.length})</span>
         {paidBills.length>0&&(clearConfirm
-          ?<div style={{display:"flex",gap:6,alignItems:"center",flexWrap:"wrap"}}><span style={{fontSize:11,color:S.T.sub}}>Also empties the month-by-month view. Who-owes-whom is kept.</span><button style={{...S.btn("#f44336"),padding:"5px 12px",fontSize:12}} onClick={()=>{save(bills.filter(b=>!billPaid(b)));setClearConfirm(false);}}>Confirm Delete All</button><button style={{...S.btnGhost,padding:"5px 10px",fontSize:12}} onClick={()=>setClearConfirm(false)}>Cancel</button></div>
+          ?<div style={{display:"flex",gap:6,alignItems:"center",flexWrap:"wrap"}}><span style={{fontSize:11,color:S.T.sub}}>Also empties the month-by-month view.</span><button style={{...S.btn("#f44336"),padding:"5px 12px",fontSize:12}} onClick={()=>{save(bills.filter(b=>!billPaid(b)));setClearConfirm(false);}}>Confirm Delete All</button><button style={{...S.btnGhost,padding:"5px 10px",fontSize:12}} onClick={()=>setClearConfirm(false)}>Cancel</button></div>
           :<button style={{...S.btnDanger,fontSize:11}} onClick={()=>setClearConfirm(true)}>Delete All Paid</button>)}
       </div>
       {paidBills.length===0&&<div style={{color:S.T.sub,fontSize:13,marginBottom:12}}>Nothing fully paid yet. When a bill is marked paid by everyone responsible, it moves here automatically.</div>}
@@ -968,16 +1052,17 @@ function BillsTab({bills,setBills,billHistory,setBillHistory,profile,payAccounts
           <div style={{...S.row,padding:"5px 0",borderBottom:`1px solid ${S.T.border}`,gap:8}}>
             <div style={{minWidth:0}}>
               <div style={{fontSize:13,color:S.T.text}}>{h.type==="settle"?`💸 ${nm[h.person]} paid ${nm[o]} back`:<>{h.billName}{bm&&<span style={{color:S.T.sub}}> ({monthLabel(bm,{month:"short"})} bill{h.covers?`, covers ${monthLabel(h.covers,{month:"short"})}`:""})</span>}</>}</div>
-              <div style={{fontSize:11,color:S.T.sub}}>{h.date}{h.type!=="settle"&&<> · <span style={{color:PCOL[h.person]}}>{nm[h.person]}</span></>}{h.owed?` paid it all · ${nm[o]} owes ${cents(h.owed)}`:""}</div>
+              <div style={{fontSize:11,color:S.T.sub}}>{h.date}{h.type!=="settle"&&<> · <span style={{color:PCOL[h.person]}}>{nm[h.person]}</span>{h.owed?" paid it all":""}</>}</div>
             </div>
-            <span style={{color:h.type==="settle"?S.T.accent:"#4CAF50",fontFamily:"monospace",fontWeight:"bold",flexShrink:0}}>{h.type==="settle"?cents(h.amount):fmt(h.amount)}</span>
+            <span style={{color:"#4CAF50",fontFamily:"monospace",fontWeight:"bold",flexShrink:0}}>{fmt(h.amount)}</span>
           </div>
         </div>);
       })}</div>}
     </div>}
     {active.length===0&&<div style={{...S.card,textAlign:"center",padding:40,color:S.T.sub}}>{bills.length===0?"No bills yet. Click + Add Bill to start.":"All caught up! 🎉 Every bill is paid — see History for the details."}</div>}
+    {active.length>0&&shown.length===0&&<div style={{...S.card,textAlign:"center",padding:30,color:S.T.sub}}>Nothing left for {nm[me]} to pay 🎉 <button style={{...S.btnGhost,marginLeft:8,padding:"4px 10px",fontSize:12}} onClick={()=>setOnlyMine(false)}>Show all</button></div>}
     {months.map(mk=>{
-      const list=active.filter(b=>billMonth(b.dueDate)===mk),open=isOpenMonth(mk);
+      const list=shown.filter(b=>billMonth(b.dueDate)===mk),open=isOpenMonth(mk);
       const c=mk<curMk?"#f44336":mk===curMk?S.T.accent:S.T.sub;
       return(<div key={mk}>
         <div onClick={()=>setOpenMonths({...openMonths,[mk]:!open})} style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",flexWrap:"wrap",gap:6,margin:"16px 0 8px",paddingBottom:6,borderBottom:`2px solid ${c}`,cursor:"pointer"}}>

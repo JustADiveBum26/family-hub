@@ -36,6 +36,7 @@ export default function App(){
   const [events,setEvents]=useState([]);
   const [mealFavs,setMealFavs]=useState([]);
   const [shopStaples,setShopStaples]=useState([]);
+  const [billTemplates,setBillTemplates]=useState([]);
   const [todos,setTodos]=useState(D.todos);
   const [sharedTodos,setSharedTodos]=useState([]);
   const [loginTarget,setLoginTarget]=useState(null);
@@ -45,7 +46,7 @@ export default function App(){
   const timerRef=useRef(null);
 
   const loadAll=useCallback(async()=>{
-    const [p,a,d,e,g,t,ps,bl,sl,ms,sr,au,ch,mg,bh,as,md,ss,pa,bn,evts,mps,mf,td,stp,cl,al,sTd]=await Promise.all([
+    const [p,a,d,e,g,t,ps,bl,sl,ms,sr,au,ch,mg,bh,as,md,ss,pa,bn,evts,mps,mf,td,stp,cl,al,sTd,btp]=await Promise.all([
       store.load("fp2:profile",D.profile),store.load("fp2:accounts",D.accounts),
       store.load("fp2:debts",D.debts),store.load("fp2:expenses",D.expenses),
       store.load("fp2:goals",D.goals),store.load("fp2:transactions",D.transactions),
@@ -65,9 +66,10 @@ export default function App(){
       store.load("fp2:choreLog",D.choreLog||[]),
       store.load("fp2:allowance",D.allowance||{}),
       store.load("fp2:sharedTodos",[]),
+      store.load("fp2:billTemplates",[]),
     ]);
     setProfile(p);setAccounts(a);setDebts(d);setExpenses(e);setGoals(g);setTransactions(t);setPslf(ps);
-    setBills(bl);setBillHistory(bh||[]);
+    setBills(bl);setBillHistory(bh||[]);setBillTemplates(btp||[]);
     // Meal plans are keyed by week (Monday's date).
     setMealPlans(mps&&Object.keys(mps).length>0?mps:{});
     setShopList(sl);setMealSuggestions(ms);setShopRequests(sr);
@@ -128,7 +130,7 @@ export default function App(){
   const mealPlan=normalizeWeek(mealPlans[curWk]);
   const nextWeekPlan=normalizeWeek(mealPlans[weekKeyOffset(curWk,1)]);
 
-  const sharedProps={mealPlan,nextWeekPlan,mealPlans,setMealPlans,mealFavs,setMealFavs,shopStaples,setShopStaples,shopList,setShopList,mealSuggestions,setMealSuggestions,shopRequests,setShopRequests,bills,setBills,billHistory,setBillHistory,profile,setProfile,chores,setChores,messages,setMessages,appSettings,setAppSettings,mealDetails,setMealDetails,shopSettings,setShopSettings,payAccounts,setPayAccounts,bradynLedger,setBradynLedger,events,setEvents,todos,setTodos,sharedTodos,setSharedTodos,choreLog,setChoreLog,allowance,setAllowance};
+  const sharedProps={mealPlan,nextWeekPlan,mealPlans,setMealPlans,mealFavs,setMealFavs,shopStaples,setShopStaples,shopList,setShopList,mealSuggestions,setMealSuggestions,shopRequests,setShopRequests,bills,setBills,billHistory,setBillHistory,billTemplates,setBillTemplates,profile,setProfile,chores,setChores,messages,setMessages,appSettings,setAppSettings,mealDetails,setMealDetails,shopSettings,setShopSettings,payAccounts,setPayAccounts,bradynLedger,setBradynLedger,events,setEvents,todos,setTodos,sharedTodos,setSharedTodos,choreLog,setChoreLog,allowance,setAllowance};
   const enterTv=()=>{setTvMode(true);try{window.history.replaceState(null,"","#tv");}catch(e){}};
   const exitTv=()=>{setTvMode(false);try{window.history.replaceState(null,"",window.location.pathname);}catch(e){}};
 

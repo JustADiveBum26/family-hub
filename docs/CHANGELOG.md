@@ -8,6 +8,21 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v71 — saved bill list, per-half paid buttons, "not entered yet" alert
+Removed v70's who-owes-whom balance and Settle Up: in this household marking
+your part paid already means it's handled. Shared bills now have one button
+per half ("Brad's half — $60", "Mary Beth's half — $60") plus "Both paid";
+the confirm line says when a tap will finish the bill and move it to History.
+New "My Bill List" (`fp2:billTemplates`): saved bills with payee, category,
+who pays, usual amount, usual due day, covers rule and a Monthly flag. They
+show as quick-add chips, a "Fill in from My Bill List" picker in the form,
+and name/payee autocomplete. New bills offer "Save to My Bill List", and an
+Import button pulls in existing bills. Monthly saved bills with nothing
+entered for this month (or next, within 2 weeks) show in a "Not entered
+yet" box with + Add / Skip. The check also reads the payment log, so bills
+cleared by "Delete All Paid" aren't flagged. "Only mine" filter hides bills
+where the signed-in parent's part is already paid.
+
 ## v70 — Bills tab reorganized by month, with who-owes-whom
 Open bills are grouped under month headers (overdue / this month / later;
 months more than 14 days out start collapsed), each card leads with a
