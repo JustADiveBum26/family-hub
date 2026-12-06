@@ -1,7 +1,7 @@
 // ── Shared UI components (login, home screens, widgets) ───────────────────────
 import { useState, useEffect } from "react";
 import { store } from "./store";
-import { DAYS, DSHORT, MEAL_TYPES, GOLD, BORDER, THEMES, USERS, APP_VERSION, SHOP_CATS, SHOP_STORES, fmt, todayName, billPaid, weekKeyOf, dateOfWeekDay, S, isoDateForDayName, logChoreDone, unlogChoreDone, daysUntil, canShowChoreRow, sortOpenTodos } from "./constants";
+import { DAYS, DSHORT, MEAL_TYPES, GOLD, BORDER, THEMES, USERS, APP_VERSION, SHOP_CATS, SHOP_STORES, fmt, todayName, billPaid, weekKeyOf, dateOfWeekDay, S, isoDateForDayName, logChoreDone, unlogChoreDone, daysUntil, canShowChoreRow, sortOpenTodos, dueLabel } from "./constants";
 import { MonthCalendar, UpcomingEvents, CountdownStrip, WeeklyCelebrations, EventDetailPopup } from "./calendar";
 
 // ── QUICK-ADD CHIP — a saved item that can be one-tap added elsewhere, with
@@ -306,6 +306,12 @@ function BillsBanner({bills,S}){
   </div>);
 }
 
+function DueTag({due,S}){
+  if(!due)return null;
+  const dl=daysUntil(due);
+  return <span style={dl>=0&&dl<=3?{...S.tag("#FF9800"),fontSize:11}:{fontSize:11,color:S.T.sub}}>{dueLabel(due)}</span>;
+}
+
 // ── PINNED ANNOUNCEMENTS — shown at top of all home screens ───────────────────
 function PinnedAnnouncements({messages,S}){
   const pinned=(messages||[]).filter(m=>m.approved&&m.pinned);
@@ -376,7 +382,7 @@ function WeeklyChoreBoard({chores,setChores,choreLog,setChoreLog,appSettings,S})
 }
 
 // ── PERSONAL HOME SCREEN (Brad / Mary Beth / Bradyn) ─────────────────────────
-function PersonalHomeScreen({sharedTodos,onOpenTodos,onOpenBills,currentUser,mealPlan,nextWeekPlan,bills,chores,setChores,choreLog,setChoreLog,messages,appSettings,events,setEvents,S}){
+function PersonalHomeScreen({myTodos,onOpenMyTodos,sharedTodos,onOpenTodos,onOpenBills,currentUser,mealPlan,nextWeekPlan,bills,chores,setChores,choreLog,setChoreLog,messages,appSettings,events,setEvents,S}){
   const today=new Date(),tn=todayName();
   const tomorrowName=DAYS[(DAYS.indexOf(tn)+1)%7];
   const u=USERS.find(x=>x.key===currentUser);
@@ -386,6 +392,8 @@ function PersonalHomeScreen({sharedTodos,onOpenTodos,onOpenBills,currentUser,mea
   const myBills=(bills||[]).filter(b=>myPart(b)>0&&!(currentUser==="brad"?b.bradPaid:b.maryBethPaid)&&(b.dueDate.slice(0,7)<=thisMk||daysUntil(b.dueDate,today)<=14)).sort((a,b)=>a.dueDate<b.dueDate?-1:1);
   const myTotal=myBills.reduce((s,b)=>s+myPart(b),0);
   const myOneOff=canShowChoreRow(appSettings,currentUser)?(chores||[]).filter(c=>c.assignee===currentUser&&!c.done&&(!c.days||c.days.length===0)):[];
+  // Items also on the shared list already show in that card.
+  const myDue=sortOpenTodos(myTodos).filter(i=>i.due&&daysUntil(i.due,today)<=7&&!(sharedTodos&&i.sharedId));
   // On Sunday, "tomorrow" is next week's Monday.
   const todayMeals=mealPlan[tn]||{},tomorrowMeals=(DAYS.indexOf(tn)===6?(nextWeekPlan||{})[tomorrowName]:mealPlan[tomorrowName])||{};
   return(<div style={{padding:"0 0 16px"}}>
@@ -422,12 +430,17 @@ function PersonalHomeScreen({sharedTodos,onOpenTodos,onOpenBills,currentUser,mea
           {myBills.length>6&&<div style={{fontSize:11,color:S.T.sub,marginTop:6}}>+{myBills.length-6} more</div>}
         </>}
       </div>}
+      {myDue.length>0&&<div style={S.card}>
+        <div style={{...S.row,marginBottom:8}}><div style={{...S.h2,marginBottom:0,borderBottom:"none",paddingBottom:0}}>📝 My To-Dos Due</div>{onOpenMyTodos&&<button style={{...S.btnGhost,fontSize:11}} onClick={onOpenMyTodos}>Open</button>}</div>
+        {myDue.slice(0,6).map(i=><div key={i.id} style={{padding:"5px 0",borderBottom:`1px solid ${S.T.border}`}}><div style={{fontSize:13,color:S.T.text}}>{i.text}</div><DueTag due={i.due} S={S}/></div>)}
+        {myDue.length>6&&<div style={{fontSize:11,color:S.T.sub,marginTop:6}}>+{myDue.length-6} more</div>}
+      </div>}
       {sharedTodos&&<div style={S.card}>
         <div style={{...S.row,marginBottom:8}}><div style={{...S.h2,marginBottom:0,borderBottom:"none",paddingBottom:0}}>🤝 Shared To-Do</div><button style={{...S.btnGhost,fontSize:11}} onClick={onOpenTodos}>Open</button></div>
         {sortOpenTodos(sharedTodos).length===0&&<div style={{fontSize:12,color:S.T.sub}}>All caught up!</div>}
         {sortOpenTodos(sharedTodos).slice(0,6).map(i=><div key={i.id} style={{display:"flex",gap:8,padding:"5px 0",borderBottom:`1px solid ${S.T.border}`,alignItems:"flex-start"}}>
           <div style={{width:14,height:14,borderRadius:3,border:`2px solid ${S.T.border}`,flexShrink:0,marginTop:2}}/>
-          <div style={{flex:1}}><div style={{fontSize:13,color:S.T.text}}>{i.text}</div>{i.notes&&<div style={{fontSize:11,color:S.T.sub}}>{i.notes}</div>}</div>
+          <div style={{flex:1}}><div style={{fontSize:13,color:S.T.text}}>{i.text}</div>{i.notes&&<div style={{fontSize:11,color:S.T.sub}}>{i.notes}</div>}<DueTag due={i.due} S={S}/></div>
         </div>)}
         {sortOpenTodos(sharedTodos).length>6&&<div style={{fontSize:11,color:S.T.sub,marginTop:6}}>+{sortOpenTodos(sharedTodos).length-6} more</div>}
       </div>}
@@ -522,5 +535,5 @@ export {
   Ring, Bar, PinPad, ShoppingListView, LoginModal, WeatherScroll, BillsBanner,
   QuickAddChip, SavedListCard, ApprovalRow, EditFormCard,
   PinnedAnnouncements, WeeklyChoreBoard, PersonalHomeScreen, UserHeader,
-  ThemePicker, PublicHomeScreen, DayPills, SaveStatusBadge, VersionBadge,
+  ThemePicker, PublicHomeScreen, DayPills, SaveStatusBadge, VersionBadge, DueTag,
 };

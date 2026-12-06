@@ -8,6 +8,17 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v76 — to-do due dates and email reminders
+My To-Do and Shared To-Do items take an optional due date and a reminder
+choice (day before + day of, or also a week ahead). Personal to-dos gained
+an Edit button, and linked personal/shared pairs keep text, date and
+reminder in step. Lists sort by due date; dates show on the home screens
+(new "My To-Dos Due" card) and the TV. A morning email covers to-dos and
+unpaid bills coming due. Past-due to-dos only trigger an email on Mondays;
+past-due bills are only counted. It's sent by a scheduled workflow in the
+private backups repo (copy of `scripts/reminders-workflow.yml`), which
+needs the `MAIL_USER` and `MAIL_APP_PASSWORD` secrets there.
+
 ## v75 — deploy survives GitHub's artifact hiccups and re-runs
 The v74 deploy failed twice. Attempt 1: deploy-pages queried for the site
 artifact one second after upload and GitHub didn't list it yet. Attempt 2

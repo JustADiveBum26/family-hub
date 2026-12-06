@@ -30,6 +30,10 @@ body. Read recent ones before assuming something is undocumented.
   display. Has its own style object (`tvS`) built on `makeS("dark",1)` — do
   not hand-fork styles here again, it drifted out of sync once before (v60).
 - `scripts/backup-firestore.js` — pre-deploy Firestore snapshot script.
+- `scripts/send-reminders.js` + `reminder-digest.js` — morning reminder email
+  for due to-dos and bills. Runs from the private backups repo on a schedule;
+  `scripts/reminders-workflow.yml` is the source copy of that workflow. It
+  checks out this repo's `main`, so pushed changes take effect next run.
 
 ## Conventions
 

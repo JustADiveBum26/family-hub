@@ -3,7 +3,7 @@
 // bookmarking the app URL with #tv. Read-only, big type, refreshes itself.
 import { useState, useEffect, useRef } from "react";
 import { DAYS, GOLD, USERS, todayName, billPaid, weekKeyOf, dateOfWeekDay, todayISO, localISO, daysUntil, canShowChoreRow, sortOpenTodos, THEMES, makeS } from "./constants";
-import { WeatherScroll } from "./shared";
+import { WeatherScroll, DueTag } from "./shared";
 import { MonthCalendar, EventRow, CountdownStrip, WeeklyCelebrations, EventDetailPopup, eventsOnDay } from "./calendar";
 
 // Same palette as makeS("dark") — imported rather than hand-typed so it can't
@@ -123,7 +123,7 @@ function TVDisplay({mealPlan,nextWeekPlan,events,shopList,bills,messages,chores,
     ...(openTodos.length>0?[{key:"stodo",label:`🤝 To-Do (${openTodos.length})`,body:(<>
       {openTodos.slice(0,6).map(i=><div key={i.id} style={{display:"flex",gap:10,padding:"6px 0",borderBottom:"1px solid #1a1a0f",alignItems:"flex-start"}}>
         <div style={{width:9,height:9,borderRadius:"50%",background:GOLD,flexShrink:0,marginTop:7}}/>
-        <div style={{flex:1}}><div style={{fontSize:15,color:T.text}}>{i.text}</div>{i.notes&&<div style={{fontSize:12,color:T.sub}}>{i.notes}</div>}</div>
+        <div style={{flex:1}}><div style={{fontSize:15,color:T.text}}>{i.text} <DueTag due={i.due} S={tvS}/></div>{i.notes&&<div style={{fontSize:12,color:T.sub}}>{i.notes}</div>}</div>
       </div>)}
       {openTodos.length>6&&<div style={{fontSize:12,color:T.sub,marginTop:6}}>+{openTodos.length-6} more</div>}
     </>)}]:[]),

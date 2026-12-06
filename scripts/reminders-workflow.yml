@@ -1,0 +1,43 @@
+# Copy of .github/workflows/reminders.yml in the PRIVATE family-hub-backups repo.
+# It lives there so the email addresses and run logs aren't public. It doesn't
+# run from this repo; edit here, then copy it over.
+name: Daily reminders
+
+on:
+  schedule:
+    # 12:17 UTC = 6:17am Central in winter, 7:17am in summer. GitHub often
+    # starts scheduled runs late.
+    - cron: "17 12 * * *"
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Send an email even if nothing is due"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: JustADiveBum26/family-hub
+          ref: main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - run: npm ci --omit=dev
+
+      - run: node scripts/send-reminders.js
+        env:
+          TZ: America/Chicago
+          FORCE_SEND: ${{ inputs.test }}
+          MAIL_USER: ${{ secrets.MAIL_USER }}
+          MAIL_APP_PASSWORD: ${{ secrets.MAIL_APP_PASSWORD }}
+          MAIL_TO_BRAD: ${{ secrets.MAIL_TO_BRAD }}
+          MAIL_TO_MB: ${{ secrets.MAIL_TO_MB }}

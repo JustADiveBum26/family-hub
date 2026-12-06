@@ -1,8 +1,8 @@
 // ── Family features: chores, message board, settings, bills, meals, ledger ────
 import { useState, useEffect, useRef } from "react";
 import { store } from "./store";
-import { DAYS, DSHORT, MEAL_TYPES, CHORE_MASTER, USERS, GOLD, BILL_CATS, SHOP_CATS, SHOP_STORES, POINT_VALUE, fmt, todayName, billPaid, weekKeyOf, weekKeyOffset, dateOfWeekDay, weekLabel, normalizeWeek, localISO, todayISO, isoDateForDayName, logChoreDone, unlogChoreDone, addMonthToDate, daysUntil, sortOpenTodos, shareTodo, completeLinkedTodo, syncLinkedTodoText, canShowChoreRow } from "./constants";
-import { DayPills, QuickAddChip, SavedListCard, ApprovalRow, EditFormCard } from "./shared";
+import { DAYS, DSHORT, MEAL_TYPES, CHORE_MASTER, USERS, GOLD, BILL_CATS, SHOP_CATS, SHOP_STORES, POINT_VALUE, fmt, todayName, billPaid, weekKeyOf, weekKeyOffset, dateOfWeekDay, weekLabel, normalizeWeek, localISO, todayISO, isoDateForDayName, logChoreDone, unlogChoreDone, addMonthToDate, daysUntil, sortOpenTodos, shareTodo, completeLinkedTodo, syncLinkedPersonal, syncLinkedShared, canShowChoreRow } from "./constants";
+import { DayPills, QuickAddChip, SavedListCard, ApprovalRow, EditFormCard, DueTag } from "./shared";
 import { ModalOverlay } from "./modalOverlay";
 import { RECIPE_LIBRARY } from "./recipeLibrary";
 
@@ -265,26 +265,51 @@ function MessageBoard({messages,setMessages,currentUser,S}){
 }
 
 // ── TO-DO TAB (personal, per-user list — separate from the shared Tasks/chores board) ─
+function DueFields({f,setF,S}){
+  return(<>
+    <label style={{display:"flex",alignItems:"center",gap:6,flex:"1 1 170px",minWidth:0,fontSize:12,color:S.T.sub}}>Due<input style={{...S.input,flex:1,minWidth:0}} type="date" value={f.due} onChange={e=>setF({...f,due:e.target.value})}/></label>
+    {f.due&&<select style={{...S.select,flex:"1 1 200px",width:"auto",minWidth:0}} value={f.remind} onChange={e=>setF({...f,remind:e.target.value})}>
+      <option value="">Day before + day of</option>
+      <option value="week">Also a week ahead</option>
+    </select>}
+  </>);
+}
+
 function TodoTab({items,onSave,S,user,setTodos,setSharedTodos,sharedOn}){
-  const [text,setText]=useState("");
+  const blank={text:"",due:"",remind:""};
+  const [f,setF]=useState(blank);
+  const [editId,setEditId]=useState(null);
   const list=items||[];
-  const add=()=>{if(!text.trim())return;onSave([...list,{id:Date.now(),text:text.trim(),done:false}]);setText("");};
+  const reset=()=>{setF(blank);setEditId(null);};
+  const submit=()=>{
+    if(!f.text.trim())return;
+    const clean={text:f.text.trim(),due:f.due,remind:f.due?f.remind:""};
+    if(editId){const it=list.find(i=>i.id===editId);onSave(list.map(i=>i.id===editId?{...i,...clean}:i));if(it&&it.sharedId)syncLinkedShared(it.sharedId,clean,setSharedTodos);}
+    else onSave([...list,{id:Date.now(),...clean,done:false}]);
+    reset();
+  };
+  const startEdit=i=>{setF({text:i.text,due:i.due||"",remind:i.remind||""});setEditId(i.id);};
   const toggle=id=>{const it=list.find(i=>i.id===id);if(it&&!it.done&&it.sharedId)return completeLinkedTodo(user,id,it.sharedId,setTodos,setSharedTodos);onSave(list.map(i=>i.id===id?{...i,done:!i.done}:i));};
   const del=id=>{const it=list.find(i=>i.id===id);if(it&&it.sharedId)return completeLinkedTodo(user,id,it.sharedId,setTodos,setSharedTodos);onSave(list.filter(i=>i.id!==id));};
   const clearDone=()=>onSave(list.filter(i=>!i.done));
-  const pending=list.filter(i=>!i.done),done=list.filter(i=>i.done);
+  const pending=sortOpenTodos(list),done=list.filter(i=>i.done);
   return(<div style={S.card}>
     <div style={S.h2}>✅ My To-Do List</div>
-    <div style={{display:"flex",gap:8,marginBottom:14}}>
-      <input style={{...S.input,flex:1}} placeholder="Add a task..." value={text} onChange={e=>setText(e.target.value)} onKeyDown={e=>e.key==="Enter"&&add()}/>
-      <button style={S.btn()} onClick={add}>+ Add</button>
+    <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:14}}>
+      <input style={{...S.input,flex:"2 1 180px",minWidth:0}} placeholder="Add a task..." value={f.text} onChange={e=>setF({...f,text:e.target.value})} onKeyDown={e=>e.key==="Enter"&&submit()}/>
+      <DueFields f={f} setF={setF} S={S}/>
+      <button style={S.btn()} onClick={submit}>{editId?"Save":"+ Add"}</button>
+      {editId&&<button style={S.btnGhost} onClick={reset}>Cancel</button>}
     </div>
     {pending.length===0&&done.length===0&&<div style={{fontSize:13,color:S.T.sub,textAlign:"center",padding:"12px 0"}}>Nothing on your list yet.</div>}
-    {pending.map(i=><div key={i.id} style={{display:"flex",gap:10,padding:"8px 0",borderBottom:`1px solid ${S.T.border}`,alignItems:"center"}}>
+    {pending.map(i=><div key={i.id} style={{display:"flex",flexWrap:"wrap",gap:10,padding:"8px 0",borderBottom:`1px solid ${S.T.border}`,alignItems:"center"}}>
       <input type="checkbox" checked={false} onChange={()=>toggle(i.id)} style={{width:22,height:22,cursor:"pointer",flexShrink:0}}/>
-      <div style={{flex:1,fontSize:14,color:S.T.text}}>{i.text}</div>
-      {sharedOn&&(i.sharedId?<span style={{fontSize:11,color:S.T.sub}}>🤝 Shared</span>:<button onClick={()=>shareTodo(user,i,setTodos,setSharedTodos)} style={S.btnGhost}>🤝 Share</button>)}
-      <button onClick={()=>del(i.id)} style={S.btnDanger}>X</button>
+      <div style={{flex:"1 1 160px",minWidth:0}}><div style={{fontSize:14,color:S.T.text}}>{i.text}</div>{i.due&&<div style={{marginTop:3}}><DueTag due={i.due} S={S}/></div>}</div>
+      <div style={{display:"flex",gap:8,alignItems:"center",marginLeft:"auto"}}>
+        <button onClick={()=>startEdit(i)} style={S.btnGhost}>Edit</button>
+        {sharedOn&&(i.sharedId?<span style={{fontSize:11,color:S.T.sub}}>🤝 Shared</span>:<button onClick={()=>shareTodo(user,i,setTodos,setSharedTodos)} style={S.btnGhost}>🤝 Share</button>)}
+        <button onClick={()=>del(i.id)} style={S.btnDanger}>X</button>
+      </div>
     </div>)}
     {done.length>0&&<>
       <div style={{...S.label,marginTop:16}}>Done ({done.length})</div>
@@ -302,7 +327,7 @@ function TodoTab({items,onSave,S,user,setTodos,setSharedTodos,sharedOn}){
 // Every change re-reads the stored list first and applies to that, so two
 // people editing at once (or a stale tab) don't overwrite each other's items.
 function SharedTodoTab({items,setItems,setTodos,currentUser,S}){
-  const blank={text:"",notes:""};
+  const blank={text:"",notes:"",due:"",remind:""};
   const [f,setF]=useState(blank);
   const [editId,setEditId]=useState(null);
   const [showDone,setShowDone]=useState(false);
@@ -311,12 +336,12 @@ function SharedTodoTab({items,setItems,setTodos,currentUser,S}){
   useEffect(()=>{store.load("fp2:sharedTodos",[]).then(l=>setItems(l||[]));},[]);
   const submit=()=>{
     if(!f.text.trim())return;
-    const clean={text:f.text.trim(),notes:f.notes.trim()};
-    if(editId){const it=list.find(i=>i.id===editId);mutate(l=>l.map(i=>i.id===editId?{...i,...clean}:i));if(it&&it.linkedUser)syncLinkedTodoText(it.linkedUser,it.linkedId,clean.text,setTodos);}
+    const clean={text:f.text.trim(),notes:f.notes.trim(),due:f.due,remind:f.due?f.remind:""};
+    if(editId){const it=list.find(i=>i.id===editId);mutate(l=>l.map(i=>i.id===editId?{...i,...clean}:i));if(it&&it.linkedUser)syncLinkedPersonal(it.linkedUser,it.linkedId,{text:clean.text,due:clean.due,remind:clean.remind},setTodos);}
     else mutate(l=>[...l,{id:Date.now(),...clean,done:false,addedBy:currentUser}]);
     setF(blank);setEditId(null);
   };
-  const startEdit=i=>{setF({text:i.text,notes:i.notes||""});setEditId(i.id);};
+  const startEdit=i=>{setF({text:i.text,notes:i.notes||"",due:i.due||"",remind:i.remind||""});setEditId(i.id);};
   const toggle=id=>{const it=list.find(i=>i.id===id);if(it&&!it.done&&it.linkedUser)return completeLinkedTodo(it.linkedUser,it.linkedId,id,setTodos,setItems);mutate(l=>l.map(i=>i.id===id?{...i,done:!i.done}:i));};
   const del=id=>{const it=list.find(i=>i.id===id);if(it&&it.linkedUser)return completeLinkedTodo(it.linkedUser,it.linkedId,id,setTodos,setItems);mutate(l=>l.filter(i=>i.id!==id));};
   const clearDone=()=>mutate(l=>l.filter(i=>!i.done));
@@ -326,6 +351,7 @@ function SharedTodoTab({items,setItems,setTodos,currentUser,S}){
     <div style={{flex:1,minWidth:0}}>
       <div style={{fontSize:14,color:S.T.text,textDecoration:isDone?"line-through":"none"}}>{i.text}</div>
       {i.notes&&<div style={{fontSize:12,color:S.T.sub,marginTop:3,whiteSpace:"pre-wrap"}}>{i.notes}</div>}
+      {i.due&&!isDone&&<div style={{marginTop:3}}><DueTag due={i.due} S={S}/></div>}
     </div>
     {!isDone&&<button onClick={()=>startEdit(i)} style={S.btnGhost}>Edit</button>}
     <button onClick={()=>del(i.id)} style={S.btnDanger}>X</button>
@@ -335,6 +361,7 @@ function SharedTodoTab({items,setItems,setTodos,currentUser,S}){
     <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:14}}>
       <input style={{...S.input,flex:"1 1 140px",minWidth:0}} placeholder="Task name" value={f.text} onChange={e=>setF({...f,text:e.target.value})} onKeyDown={e=>e.key==="Enter"&&submit()}/>
       <input style={{...S.input,flex:"2 1 180px",minWidth:0}} placeholder="Notes (optional)" value={f.notes} onChange={e=>setF({...f,notes:e.target.value})} onKeyDown={e=>e.key==="Enter"&&submit()}/>
+      <DueFields f={f} setF={setF} S={S}/>
       <button style={S.btn()} onClick={submit}>{editId?"Save":"+ Add"}</button>
       {editId&&<button style={S.btnGhost} onClick={()=>{setF(blank);setEditId(null);}}>Cancel</button>}
     </div>

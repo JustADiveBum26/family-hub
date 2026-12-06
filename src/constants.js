@@ -1,5 +1,5 @@
 // ── Shared constants, defaults, and style helpers ─────────────────────────────
-import { store } from "./store";
+import { store } from "./store.js";
 const DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
 const DSHORT=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 const MEAL_TYPES=["Breakfast","Lunch","Dinner"];
@@ -17,7 +17,7 @@ const TIMEOUT_MS=5*60*1000;
 const POINT_VALUE=0.10;
 // Bumped by hand alongside each commit's "vNN: ..." message, so the number
 // shown in the app (VersionBadge in shared.jsx) always matches git history.
-const APP_VERSION="75";
+const APP_VERSION="76";
 
 const THEMES={
   dark:{bg:"#0d0d08",card:"#141410",border:"#2a2a18",text:"#e8e0c8",sub:"#888",accent:GOLD,name:"Dark Gold"},
@@ -103,14 +103,21 @@ const canShowChoreRow=(appSettings,id)=>{
   if(id==="bradyn"&&!appSettings?.showAdultChores?.bradyn)return false;
   return true;
 };
-const sortOpenTodos=list=>(list||[]).filter(i=>!i.done).sort((a,b)=>a.id-b.id);
+// Open items, soonest due date first; undated ones follow in the order added.
+const sortOpenTodos=list=>(list||[]).filter(i=>!i.done).sort((a,b)=>(a.due||"9999").localeCompare(b.due||"9999")||a.id-b.id);
+const shortDate=iso=>new Date(iso+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric"});
+const dueLabel=(due,from)=>{
+  if(!due)return"";
+  const dl=daysUntil(due,from);
+  return dl<0?`was due ${shortDate(due)}`:dl===0?"Due today":dl===1?"Due tomorrow":dl<=7?`Due in ${dl} days`:`Due ${shortDate(due)}`;
+};
 // A personal to-do copied to the shared list stays linked both ways (personal
 // item gets sharedId, shared item gets linkedUser/linkedId). Both helpers
 // re-read stored data first so they act on the latest lists, not stale state.
 const shareTodo=async(user,item,setTodos,setSharedTodos)=>{
   const [shared,personal]=await Promise.all([store.load("fp2:sharedTodos",[]),store.load("fp2:todos",D.todos)]);
   const sharedId=Date.now();
-  const sh=[...(shared||[]),{id:sharedId,text:item.text,notes:"",done:false,addedBy:user,linkedUser:user,linkedId:item.id}];
+  const sh=[...(shared||[]),{id:sharedId,text:item.text,notes:"",due:item.due||"",remind:item.remind||"",done:false,addedBy:user,linkedUser:user,linkedId:item.id}];
   const pt={...D.todos,...personal,[user]:((personal||{})[user]||[]).map(i=>i.id===item.id?{...i,sharedId}:i)};
   setSharedTodos(sh);setTodos(pt);store.save("fp2:sharedTodos",sh);store.save("fp2:todos",pt);
 };
@@ -120,10 +127,15 @@ const completeLinkedTodo=async(user,personalId,sharedId,setTodos,setSharedTodos)
   const pt={...D.todos,...personal,[user]:((personal||{})[user]||[]).filter(i=>i.id!==personalId)};
   setSharedTodos(sh);setTodos(pt);store.save("fp2:sharedTodos",sh);store.save("fp2:todos",pt);
 };
-const syncLinkedTodoText=async(user,personalId,text,setTodos)=>{
+const syncLinkedPersonal=async(user,personalId,patch,setTodos)=>{
   const personal=await store.load("fp2:todos",D.todos);
-  const pt={...D.todos,...personal,[user]:((personal||{})[user]||[]).map(i=>i.id===personalId?{...i,text}:i)};
+  const pt={...D.todos,...personal,[user]:((personal||{})[user]||[]).map(i=>i.id===personalId?{...i,...patch}:i)};
   setTodos(pt);store.save("fp2:todos",pt);
+};
+const syncLinkedShared=async(sharedId,patch,setSharedTodos)=>{
+  const shared=await store.load("fp2:sharedTodos",[]);
+  const sh=(shared||[]).map(i=>i.id===sharedId?{...i,...patch}:i);
+  setSharedTodos(sh);store.save("fp2:sharedTodos",sh);
 };
 // Dated history behind streaks/leaderboard — the source of truth for "what got
 // done when," independent of (and unaffected by) the donedays checkbox state.
@@ -209,6 +221,6 @@ export {
   D, fmt, calcMortgage, scoreToRate, calcPayoff, todayName, billPaid,
   weekKeyOf, weekKeyOffset, dateOfWeekDay, weekLabel, normalizeWeek, localISO,
   todayISO, isoDateForDayName, logChoreDone, unlogChoreDone, addMonthToDate,
-  daysUntil, canShowChoreRow, sortOpenTodos, shareTodo, completeLinkedTodo, syncLinkedTodoText,
+  daysUntil, canShowChoreRow, sortOpenTodos, shortDate, dueLabel, shareTodo, completeLinkedTodo, syncLinkedPersonal, syncLinkedShared,
   makeS, makeKidS, S,
 };
