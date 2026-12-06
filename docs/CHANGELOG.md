@@ -8,6 +8,11 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v78 — reminder email moves to 8:30am Central
+The schedule now runs at 8:30am America/Chicago all year (it was 12:17 UTC,
+which drifted between 6:17 and 7:17 with daylight saving). GitHub may start
+it late. What triggers an email is unchanged.
+
 ## v77 — to-do due dates open a real calendar
 The browser date box showed no obvious way to open a calendar (its icon
 nearly vanishes on the dark themes). Due dates now use the app's own

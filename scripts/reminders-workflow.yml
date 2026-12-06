@@ -5,9 +5,10 @@ name: Daily reminders
 
 on:
   schedule:
-    # 12:17 UTC = 6:17am Central in winter, 7:17am in summer. GitHub often
-    # starts scheduled runs late.
-    - cron: "17 12 * * *"
+    # 8:30am on the Central clock all year. GitHub can start scheduled runs
+    # late, so this is a target.
+    - cron: "30 8 * * *"
+      timezone: "America/Chicago"
   workflow_dispatch:
     inputs:
       test:
