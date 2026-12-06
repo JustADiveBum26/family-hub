@@ -116,8 +116,8 @@ function useIsNarrow(bp=700){
 }
 
 // ── MONTH GRID ────────────────────────────────────────────────────────────────
-function MonthCalendar({events,S,selectedKey,onSelectDay,initialMonth}){
-  const narrow=useIsNarrow();
+function MonthCalendar({events,S,selectedKey,onSelectDay,initialMonth,compact}){
+  const narrow=useIsNarrow()||compact;
   const today=todayKey();
   const [cur,setCur]=useState(()=>{const d=initialMonth?parseKey(initialMonth):new Date();return new Date(d.getFullYear(),d.getMonth(),1);});
   const monthLabel=cur.toLocaleDateString("en-US",{month:"long",year:"numeric"});
@@ -172,14 +172,14 @@ function MonthCalendar({events,S,selectedKey,onSelectDay,initialMonth}){
         </div>);
       })}
     </div>
-    <div style={{display:"flex",gap:10,flexWrap:"wrap",marginTop:10}}>
+    {!compact&&<div style={{display:"flex",gap:10,flexWrap:"wrap",marginTop:10}}>
       {OWNERS.map(o=><div key={o.key} style={{display:"flex",gap:4,alignItems:"center"}}><div style={{width:8,height:8,borderRadius:"50%",background:o.color}}/><span style={{fontSize:10,color:S.T.sub}}>{o.label}</span></div>)}
-    </div>
+    </div>}
   </div>);
 }
 
 // ── DATE FIELD — click to pick a date off a real calendar instead of typing ────
-function DateField({S,label,value,onChange,placeholder="Pick a date"}){
+function DateField({S,label,value,onChange,placeholder="Pick a date",compact}){
   const [open,setOpen]=useState(false);
   return(<div style={{position:"relative"}}>
     {label&&<div style={S.label}>{label}</div>}
@@ -190,7 +190,7 @@ function DateField({S,label,value,onChange,placeholder="Pick a date"}){
     {open&&<>
       <div style={{position:"fixed",inset:0,zIndex:60}} onClick={()=>setOpen(false)}/>
       <div style={{position:"absolute",zIndex:61,top:"100%",left:0,marginTop:4,background:S.T.card,border:`1px solid ${S.T.border}`,borderRadius:10,padding:12,boxShadow:"0 8px 24px rgba(0,0,0,0.4)",minWidth:280}} onClick={e=>e.stopPropagation()}>
-        <MonthCalendar events={[]} S={S} selectedKey={value} initialMonth={value||undefined} onSelectDay={k=>{onChange(k);setOpen(false);}}/>
+        <MonthCalendar events={[]} S={S} compact={compact} selectedKey={value} initialMonth={value||undefined} onSelectDay={k=>{onChange(k);setOpen(false);}}/>
       </div>
     </>}
   </div>);
@@ -597,4 +597,4 @@ function CalendarTab({events,setEvents,currentUser,canEdit,S}){
   </div>);
 }
 
-export { MonthCalendar, UpcomingEvents, EventRow, CalendarTab, CountdownStrip, WeeklyCelebrations, EventDetailPopup, eventsOnDay, upcomingEvents, todayKey, fmtDayLong };
+export { DateField, MonthCalendar, UpcomingEvents, EventRow, CalendarTab, CountdownStrip, WeeklyCelebrations, EventDetailPopup, eventsOnDay, upcomingEvents, todayKey, fmtDayLong };

@@ -8,6 +8,11 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v77 — to-do due dates open a real calendar
+The browser date box showed no obvious way to open a calendar (its icon
+nearly vanishes on the dark themes). Due dates now use the app's own
+pop-up month calendar, in a compact form, with a Clear button.
+
 ## v76 — to-do due dates and email reminders
 My To-Do and Shared To-Do items take an optional due date and a reminder
 choice (day before + day of, or also a week ahead). Personal to-dos gained

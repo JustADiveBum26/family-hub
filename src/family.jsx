@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import { store } from "./store";
 import { DAYS, DSHORT, MEAL_TYPES, CHORE_MASTER, USERS, GOLD, BILL_CATS, SHOP_CATS, SHOP_STORES, POINT_VALUE, fmt, todayName, billPaid, weekKeyOf, weekKeyOffset, dateOfWeekDay, weekLabel, normalizeWeek, localISO, todayISO, isoDateForDayName, logChoreDone, unlogChoreDone, addMonthToDate, daysUntil, sortOpenTodos, shareTodo, completeLinkedTodo, syncLinkedPersonal, syncLinkedShared, canShowChoreRow } from "./constants";
 import { DayPills, QuickAddChip, SavedListCard, ApprovalRow, EditFormCard, DueTag } from "./shared";
+import { DateField } from "./calendar";
 import { ModalOverlay } from "./modalOverlay";
 import { RECIPE_LIBRARY } from "./recipeLibrary";
 
@@ -267,7 +268,10 @@ function MessageBoard({messages,setMessages,currentUser,S}){
 // ── TO-DO TAB (personal, per-user list — separate from the shared Tasks/chores board) ─
 function DueFields({f,setF,S}){
   return(<>
-    <label style={{display:"flex",alignItems:"center",gap:6,flex:"1 1 170px",minWidth:0,fontSize:12,color:S.T.sub}}>Due<input style={{...S.input,flex:1,minWidth:0}} type="date" value={f.due} onChange={e=>setF({...f,due:e.target.value})}/></label>
+    <div style={{display:"flex",gap:6,flex:"1 1 200px",minWidth:0}}>
+      <div style={{flex:1,minWidth:0}}><DateField S={S} compact value={f.due} onChange={due=>setF({...f,due})} placeholder="Due date (optional)"/></div>
+      {f.due&&<button type="button" style={S.btnGhost} onClick={()=>setF({...f,due:""})}>Clear</button>}
+    </div>
     {f.due&&<select style={{...S.select,flex:"1 1 200px",width:"auto",minWidth:0}} value={f.remind} onChange={e=>setF({...f,remind:e.target.value})}>
       <option value="">Day before + day of</option>
       <option value="week">Also a week ahead</option>
