@@ -491,7 +491,7 @@ function PublicHomeScreen({mealPlan,shopList,setShopList,bills,onLogin,appSettin
   const [popupDay,setPopupDay]=useState(null);
   const tonightDinner=mealPlan[tn]?.Dinner||"";
   const unchecked=shopList.filter(i=>!i.checked);
-  const dueSoon=bills.filter(b=>{if(billPaid(b))return false;const dl=daysUntil(b.dueDate,today);return dl>=0&&dl<=7;});
+  const dueSoon=bills.filter(b=>{if(billPaid(b)||(b.owner&&b.owner!=="shared"))return false;const dl=daysUntil(b.dueDate,today);return dl>=0&&dl<=7;});
   return(<div style={{...S.page,minHeight:"100vh"}}>
     <div style={{background:"linear-gradient(180deg,#1a1a0f,#0d0d08)",borderBottom:`1px solid ${BORDER}`,padding:"16px 20px"}}>
       <div style={{maxWidth:1300,margin:"0 auto"}}>
@@ -506,7 +506,7 @@ function PublicHomeScreen({mealPlan,shopList,setShopList,bills,onLogin,appSettin
       {showShopView&&<ShoppingListView shopList={shopList} setShopList={setShopList} shopSettings={shopSettings} onClose={()=>setShowShopView(false)}/>}
       <PinnedAnnouncements messages={messages||[]} S={S}/>
       <WeeklyCelebrations events={events} S={S}/>
-      {dueSoon.length>0&&<BillsBanner bills={bills} S={S}/>}
+      {dueSoon.length>0&&<BillsBanner bills={dueSoon} S={S}/>}
       <CountdownStrip events={events} S={S}/>
       <div style={S.card}>
         <MonthCalendar events={events} S={S} selectedKey={popupDay} onSelectDay={setPopupDay}/>
@@ -520,7 +520,7 @@ function PublicHomeScreen({mealPlan,shopList,setShopList,bills,onLogin,appSettin
       </div>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(260px,1fr))",gap:12,marginBottom:14}}>
         <div style={S.card}><div style={{...S.h2,...S.row}}><span>Shopping List</span><button onClick={()=>setShowShopView(true)} style={{...S.btnGhost,fontSize:12,padding:"4px 12px"}}>🛒 Full View</button></div>{unchecked.length===0?<div style={{color:"#444",fontSize:13,textAlign:"center",padding:"10px 0"}}>Nothing on the list!</div>:unchecked.slice(0,8).map(item=><div key={item.id} style={{display:"flex",gap:10,padding:"5px 0",borderBottom:`1px solid #1a1a0f`,alignItems:"center"}}><div style={{width:7,height:7,borderRadius:"50%",background:GOLD,flexShrink:0}}/><span style={{fontSize:13,color:"#e8e0c8",flex:1}}>{item.qty&&item.qty!=="1"?`${item.qty}x `:""}{item.name}</span>{item.addedBy&&item.addedBy!=="Parents"&&<span style={{fontSize:10,color:"#555"}}>{item.addedBy}</span>}</div>)}{unchecked.length>8&&<div style={{fontSize:11,color:"#555",marginTop:4}}>+{unchecked.length-8} more</div>}</div>
-        {dueSoon.length>0&&<div style={S.card}><div style={S.h2}>Due This Week</div>{dueSoon.map(b=>{const dl=daysUntil(b.dueDate,today),paid=b.bradPaid&&b.maryBethPaid;return(<div key={b.id} style={{...S.row,padding:"6px 0",borderBottom:`1px solid #1a1a0f`}}><div><div style={{fontSize:13,color:"#e8e0c8"}}>{b.name}</div><div style={{fontSize:11,color:"#555"}}>{dl===0?"Today":dl===1?"Tomorrow":`${dl} days`}</div></div><div style={{textAlign:"right"}}><div style={{fontFamily:"monospace",color:GOLD,fontSize:12,fontWeight:"bold"}}>{fmt(b.amount/2)} ea</div><div style={{fontSize:10,color:paid?"#4CAF50":"#FF9800"}}>{paid?"Paid":"Pending"}</div></div></div>);})}
+        {dueSoon.length>0&&<div style={S.card}><div style={S.h2}>Due This Week</div>{dueSoon.map(b=>{const dl=daysUntil(b.dueDate,today);return(<div key={b.id} style={{...S.row,padding:"6px 0",borderBottom:`1px solid #1a1a0f`}}><div><div style={{fontSize:13,color:"#e8e0c8"}}>{b.name}</div><div style={{fontSize:11,color:"#555"}}>{dl===0?"Today":dl===1?"Tomorrow":`${dl} days`}</div></div><div style={{fontSize:10,color:"#FF9800"}}>Pending</div></div>);})}
         </div>}
       </div>
       <div style={S.card}><div style={{textAlign:"center",marginBottom:14}}><div style={{fontSize:11,color:"#555",fontFamily:"monospace",letterSpacing:"0.2em"}}>SIGN IN AS</div></div><div style={{display:"flex",gap:10,justifyContent:"center",flexWrap:"wrap"}}>{USERS.map(u=><button key={u.key} onClick={()=>onLogin(u.key)} style={{display:"flex",flexDirection:"column",alignItems:"center",gap:6,padding:"14px 20px",background:`${u.color}12`,border:`2px solid ${u.color}44`,borderRadius:14,cursor:"pointer",color:"#e8e0c8",fontFamily:"Georgia,serif",minWidth:90}}><span style={{fontSize:32}}>{u.emoji}</span><span style={{fontSize:13,color:u.color,fontWeight:"bold"}}>{u.label}</span></button>)}</div>

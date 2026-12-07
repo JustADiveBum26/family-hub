@@ -1,8 +1,8 @@
 // ── Family features: chores, message board, settings, bills, meals, ledger ────
 import { useState, useEffect, useRef } from "react";
 import { store } from "./store";
-import { DAYS, DSHORT, MEAL_TYPES, CHORE_MASTER, USERS, GOLD, BILL_CATS, SHOP_CATS, SHOP_STORES, POINT_VALUE, fmt, todayName, billPaid, weekKeyOf, weekKeyOffset, dateOfWeekDay, weekLabel, normalizeWeek, localISO, todayISO, isoDateForDayName, logChoreDone, unlogChoreDone, addMonthToDate, daysUntil, sortOpenTodos, shareTodo, completeLinkedTodo, syncLinkedPersonal, syncLinkedShared, canShowChoreRow } from "./constants";
-import { DayPills, QuickAddChip, SavedListCard, ApprovalRow, EditFormCard, DueTag } from "./shared";
+import { rollForwardRecurring, DAYS, DSHORT, MEAL_TYPES, CHORE_MASTER, USERS, GOLD, BILL_CATS, SHOP_CATS, SHOP_STORES, POINT_VALUE, fmt, todayName, billPaid, weekKeyOf, weekKeyOffset, dateOfWeekDay, weekLabel, normalizeWeek, localISO, todayISO, isoDateForDayName, logChoreDone, unlogChoreDone, addMonthToDate, daysUntil, sortOpenTodos, shareTodo, completeLinkedTodo, syncLinkedPersonal, syncLinkedShared, canShowChoreRow } from "./constants";
+import { DayPills, QuickAddChip, SavedListCard, ApprovalRow, EditFormCard, DueTag, ConfirmDelete } from "./shared";
 import { DateField } from "./calendar";
 import { ModalOverlay } from "./modalOverlay";
 import { RECIPE_LIBRARY } from "./recipeLibrary";
@@ -862,7 +862,7 @@ function BillCard({bill,cats,payees,today,profile,payAccounts,S,paying,payAccts,
           {!shared&&<button style={pbtn(PCOL[bill.owner])} onClick={()=>startPay(bill.id,bill.owner)}>Mark paid — {fmt(bill.amount)}</button>}
           <div style={{marginLeft:"auto",display:"flex",gap:6}}>
             <button style={{...S.btnGhost,padding:"5px 12px",fontSize:12}} onClick={()=>startEdit(bill)}>✏ Edit</button>
-            <button style={S.btnDanger} onClick={()=>del(bill.id)}>X</button>
+            <ConfirmDelete S={S} label="X" onConfirm={()=>del(bill.id)}/>
           </div>
         </div>}
       </div>
@@ -893,7 +893,7 @@ function BillsTab({bills,setBills,billHistory,setBillHistory,billTemplates,setBi
   const startEdit=b=>{setEditingId(b.id);setPaying(null);setEditForm({name:b.name,payee:b.payee||"",category:b.category,owner:b.owner||"shared",amount:String(b.amount),dueDate:b.dueDate,covers:b.covers||"",notes:b.notes||"",recurring:!!b.recurring});};
   const saveEdit=id=>{
     if(!editForm.name||!editForm.amount||!editForm.dueDate)return;
-    save(bills.map(b=>b.id===id?{...b,name:editForm.name,payee:editForm.payee,category:editForm.category,owner:editForm.owner,amount:+editForm.amount,dueDate:editForm.dueDate,covers:editForm.covers||"",notes:editForm.notes,recurring:!!editForm.recurring}:b));
+    save(bills.map(b=>b.id===id?{...b,name:editForm.name,payee:editForm.payee,category:editForm.category,owner:editForm.owner,amount:+editForm.amount,dueDate:editForm.dueDate,covers:editForm.covers||"",notes:editForm.notes,recurring:!!editForm.recurring,anchorDay:editForm.dueDate===b.dueDate?b.anchorDay:undefined}:b));
     rememberPayee(editForm.payee);
     setEditingId(null);
   };
@@ -931,26 +931,8 @@ function BillsTab({bills,setBills,billHistory,setBillHistory,billTemplates,setBi
   // Picking a saved name from the suggestions fills the rest of the form, but
   // only while it's still blank so it never overwrites something typed.
   const setName=v=>{const t=templates.find(x=>sameName(x.name,v));setForm(t&&!form.payee&&!form.amount&&!form.dueDate?formFromTemplate(t):{...form,name:v});};
-  // Auto-roll recurring bills forward: once a "repeats monthly" bill is fully
-  // paid (and thus archived to History), create next month's copy so it
-  // doesn't have to be manually re-added every month — same pattern as
-  // BradynLedger's month rollover. Runs both on load (catches bills paid in a
-  // prior session) and right when a bill gets marked paid this session.
-  // Never creates a copy for a month already gone (back-filling October as
-  // paid shouldn't conjure an unpaid November that was entered by hand), and
-  // treats a same-named bill in that month as the copy.
-  const rollForwardRecurring=list=>{
-    const toCreate=[],cur=billMonth(todayISO());
-    list.forEach(b=>{
-      if(!b.recurring||!billPaid(b))return;
-      const rid=b.recurringId||b.id;
-      const nextDue=addMonthToDate(b.dueDate);
-      if(billMonth(nextDue)<cur)return;
-      const exists=list.some(x=>((x.recurringId||x.id)===rid&&x.dueDate===nextDue)||(sameName(x.name,b.name)&&billMonth(x.dueDate)===billMonth(nextDue)));
-      if(!exists)toCreate.push({...b,id:Date.now()+Math.random(),recurringId:rid,dueDate:nextDue,covers:b.covers?shiftMonth(b.covers,1):"",bradPaid:false,bradPaidDate:null,maryBethPaid:false,maryBethPaidDate:null,paidBy:null,paidFromBrad:"",paidFromMB:""});
-    });
-    return toCreate.length>0?[...list,...toCreate]:list;
-  };
+  // Runs both on load (catches bills paid in a prior session) and right when a
+  // bill gets marked paid (payMany).
   useEffect(()=>{
     const rolled=rollForwardRecurring(bills);
     if(rolled!==bills)save(rolled);
@@ -1103,7 +1085,7 @@ function BillsTab({bills,setBills,billHistory,setBillHistory,billTemplates,setBi
         <div style={{display:"flex",gap:6}}>
           <button style={{...S.btn(),padding:"5px 12px",fontSize:12}} onClick={()=>openAddFrom(t)}>+ Add Bill</button>
           <button style={{...S.btnGhost,padding:"5px 10px",fontSize:12}} onClick={()=>setTplEdit({id:t.id,v:{...t,amount:t.amount?String(t.amount):"",dueDay:t.dueDay?String(t.dueDay):"",coversOffset:t.coversOffset==null?"":String(t.coversOffset)}})}>✏</button>
-          <button style={S.btnDanger} onClick={()=>saveTpls((billTemplates||[]).filter(x=>x.id!==t.id))}>✕</button>
+          <ConfirmDelete S={S} onConfirm={()=>saveTpls((billTemplates||[]).filter(x=>x.id!==t.id))}/>
         </div>
       </div>)}
       <div style={{marginTop:18}}>
@@ -1192,7 +1174,7 @@ function BillsTab({bills,setBills,billHistory,setBillHistory,billTemplates,setBi
                 <div style={{display:"flex",gap:6,alignItems:"center",flexWrap:"wrap"}}>
                   <span style={{fontSize:15,color:"#4CAF50",fontFamily:"monospace",fontWeight:"bold"}}>{fmt(b.amount)}</span>
                   <button style={{...S.btnGhost,padding:"3px 9px",fontSize:11}} onClick={()=>undoPay(b.id)} title="Move back to open bills">↩ Undo</button>
-                  <button style={S.btnDanger} onClick={()=>del(b.id)}>✕</button>
+                  <ConfirmDelete S={S} onConfirm={()=>del(b.id)}/>
                 </div>
               </div>
             </div>);

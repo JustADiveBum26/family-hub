@@ -8,6 +8,12 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v82 — bill fixes and quieter public screens
+A deleted copy of a monthly bill no longer comes back, bills due on the
+29th-31st keep that day after short months, and the TV countdown is right
+before noon. The signed-out home screen and TV list shared bills only, with
+no amounts. Deleting a bill takes two taps.
+
 ## v81 — Finance starts empty, adds up correctly, drops house-buying screens
 Sample accounts, debts, goals and PSLF figures are gone from the defaults.
 Negative amounts now show a minus sign, retirement no longer counts as cash,
@@ -17,8 +23,6 @@ worth. Removed: the $500k house assumptions, scenario sliders, Statements and
 the PSLF tracker (saved PSLF data is kept). Each person enters their own
 monthly take-home in Settings. Net worth left the header, the shopping list no
 longer shows the Food budget, and deletes in Finance take two taps.
-
-## v79 — live sync, and no saving over data that failed to load
 
 ## v80 — live sync, and no saving over data that failed to load
 Data used to load once when the page opened, so an old tab could save its

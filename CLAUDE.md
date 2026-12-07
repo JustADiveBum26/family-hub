@@ -22,8 +22,9 @@ body. Read recent ones before assuming something is undocumented.
   settings, bills. Largest file (~1600 lines).
 - `src/dashboards.jsx` — per-user home screens (Brad / Mary Beth / kids).
 - `src/calendar.jsx` — month calendar, event CRUD, countdown strip.
-- `src/finance.jsx` — Finance tab, kept intentionally siloed from the rest
-  of the app per prior instruction (don't cross-wire it into other tabs).
+- `src/finance.jsx` — Finance tab. Planned: it reads Bills (one way) first,
+  and the two merge later. Don't cross-wire it into other tabs: Finance
+  figures stay inside Finance.
 - `src/shared.jsx` — cross-cutting reusable components (ApprovalRow,
   QuickAddChip, SavedListCard, EditFormCard, WeeklyChoreBoard, etc.).
 - `src/tv.jsx` — `#tv` kiosk mode: read-only, big-type, auto-refreshing wall

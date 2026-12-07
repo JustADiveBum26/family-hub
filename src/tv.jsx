@@ -77,7 +77,7 @@ function TVDisplay({mealPlan,nextWeekPlan,events,shopList,bills,messages,chores,
   const tomorrowEvents=eventsOnDay(events,tomorrowKey);
   const unchecked=(shopList||[]).filter(i=>!i.checked);
   const pinned=(messages||[]).filter(m=>m.approved&&m.pinned);
-  const dueSoon=(bills||[]).filter(b=>{if(billPaid(b))return false;const dl=daysUntil(b.dueDate,now);return dl>=0&&dl<=7;});
+  const dueSoon=(bills||[]).filter(b=>{if(billPaid(b)||(b.owner&&b.owner!=="shared"))return false;const dl=daysUntil(b.dueDate,now);return dl>=0&&dl<=7;});
   const todayChores=(chores||[]).filter(c=>canShowChoreRow(appSettings,c.assignee)&&c.days&&c.days.includes(tn)&&!(c.donedays||{})[todayISO()]);
   const openTodos=sortOpenTodos(sharedTodos);
   const tomorrowIsNextWeek=DAYS.indexOf(tn)===6;
@@ -169,7 +169,7 @@ function TVDisplay({mealPlan,nextWeekPlan,events,shopList,bills,messages,chores,
         </div>
         {dueSoon.length>0&&<div style={{...tvS.alert("#FF9800"),display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",padding:"7px 12px",marginBottom:0,flexShrink:0}}>
           <span style={{color:"#FF9800",fontWeight:"bold",fontSize:12}}>Bills:</span>
-          {dueSoon.map(b=>{const dl=Math.ceil((new Date(b.dueDate+"T12:00:00")-now)/(864e5));return <span key={b.id} style={{...tvS.tag("#FF9800"),fontSize:11,padding:"3px 8px"}}>{b.name} — {dl===0?"Today":dl===1?"Tmrw":dl+"d"}</span>;})}
+          {dueSoon.map(b=>{const dl=daysUntil(b.dueDate,now);return <span key={b.id} style={{...tvS.tag("#FF9800"),fontSize:11,padding:"3px 8px"}}>{b.name} — {dl===0?"Today":dl===1?"Tmrw":dl+"d"}</span>;})}
         </div>}
       </div>
       {/* Right: a single full-size panel that auto-rotates through Today/Tomorrow,
