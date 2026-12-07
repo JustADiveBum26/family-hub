@@ -19,8 +19,8 @@ async function main() {
   if (!Object.keys(data).length) throw new Error("No Family Hub data found.");
   const emails = buildEmails(data, new Date(), { brad: MAIL_TO_BRAD || MAIL_USER, maryBeth: MAIL_TO_MB || MAIL_USER }, force);
   const transport = nodemailer.createTransport({ service: "gmail", auth: { user: MAIL_USER, pass: MAIL_APP_PASSWORD.replace(/\s/g, "") } });
-  for (const { to, subject, text } of emails) {
-    await transport.sendMail({ from: `"Family Hub" <${MAIL_USER}>`, to, subject, text });
+  for (const { to, subject, text, html } of emails) {
+    await transport.sendMail({ from: `"Family Hub" <${MAIL_USER}>`, to, subject, text, html });
   }
   console.log(`Sent ${emails.length} reminder email(s).`);
 }

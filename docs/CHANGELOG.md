@@ -8,6 +8,15 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v79 — a friendlier, more useful reminder email
+The morning email is now a phone-friendly HTML message (light and dark) with
+a plain-text fallback. Besides what is due, it shows today's and tomorrow's
+calendar with who each event is for, dinner, today's chores, and birthdays in
+the coming week; empty sections are left out. The subject leads with the date
+and what is due, never a bill name or amount. It now also sends on any day
+with something on the calendar; bill detail is the same as before. Calendar date and title rules moved to
+`src/eventUtils.js` so the app and the email share them.
+
 ## v78 — reminder email moves to 8:30am Central
 The schedule now runs at 8:30am America/Chicago all year (it was 12:17 UTC,
 which drifted between 6:17 and 7:17 with daylight saving). GitHub may start
