@@ -1,7 +1,7 @@
 // ── Main App: state, Firestore load, auth/session, routing ───────────────────
 import { useState, useEffect, useRef, useCallback } from "react";
 import { store } from "./store";
-import { D, DAYS, S, GOLD, TIMEOUT_MS, scoreToRate, calcMortgage, weekKeyOf, weekKeyOffset, normalizeWeek } from "./constants";
+import { D, DAYS, S, GOLD, TIMEOUT_MS, weekKeyOf, weekKeyOffset, normalizeWeek } from "./constants";
 import { LoginModal, PublicHomeScreen, SaveStatusBadge, VersionBadge } from "./shared";
 import { BradDashboard, MaryBethDashboard, BradynDashboard, ParkerTab, RyderTab } from "./dashboards";
 import { TVDisplay } from "./tv";
@@ -13,8 +13,6 @@ export default function App(){
   const [debts,setDebts]=useState(D.debts);
   const [expenses,setExpenses]=useState(D.expenses);
   const [goals,setGoals]=useState(D.goals);
-  const [transactions,setTransactions]=useState(D.transactions);
-  const [pslf,setPslf]=useState(D.pslf);
   const [bills,setBills]=useState(D.bills);
   const [billHistory,setBillHistory]=useState(D.billHistory);
   const [mealPlans,setMealPlans]=useState({});
@@ -41,7 +39,6 @@ export default function App(){
   const [sharedTodos,setSharedTodos]=useState([]);
   const [loginTarget,setLoginTarget]=useState(null);
   const [loaded,setLoaded]=useState(false);
-  const [scenario,setScenario]=useState({extraPayment:500,incomeBoost:0,downPct:20,extraSavings:0});
   const lastActivity=useRef(Date.now());
   const timerRef=useRef(null);
 
@@ -50,7 +47,7 @@ export default function App(){
   useEffect(()=>{
     const apply={
       "fp2:profile":setProfile,"fp2:accounts":setAccounts,"fp2:debts":setDebts,"fp2:expenses":setExpenses,
-      "fp2:goals":setGoals,"fp2:transactions":setTransactions,"fp2:pslf":setPslf,"fp2:bills":setBills,
+      "fp2:goals":setGoals,"fp2:bills":setBills,
       "fp2:billHistory":v=>setBillHistory(v||[]),"fp2:billTemplates":v=>setBillTemplates(v||[]),
       "fp2:mealPlans":v=>setMealPlans(v||{}),"fp2:shopList":setShopList,"fp2:mealSuggestions":setMealSuggestions,
       "fp2:shopRequests":setShopRequests,"fp2:auth":v=>setAuth(v||D.auth),"fp2:chores":v=>setChores(v||[]),
@@ -84,25 +81,6 @@ export default function App(){
     return()=>{events.forEach(ev=>window.removeEventListener(ev,resetActivity));clearInterval(timerRef.current);};
   },[currentUser,resetActivity]);
 
-  const totalAssets=accounts.reduce((s,a)=>s+a.balance,0);
-  const totalCC=debts.filter(d=>d.type==="Credit Card").reduce((s,d)=>s+d.balance,0);
-  const totalDebtAmt=debts.reduce((s,d)=>s+d.balance,0);
-  const netWorth=totalAssets-totalDebtAmt;
-  const grossMonthly=(profile.myIncome+profile.fIncome)/12;
-  const takeHome=grossMonthly*0.65;
-  const totalExpenses=expenses.reduce((s,c)=>s+c.items.reduce((ss,i)=>ss+i.amount,0),0);
-  const slPayment=debts.find(d=>d.pslf)?.minPayment||400;
-  const surplus=takeHome-totalExpenses-slPayment;
-  const homePrice=500000,downNeeded=homePrice*0.20,closing=homePrice*0.03;
-  const mySavings=accounts.filter(a=>a.owner==="me"&&(a.type==="Savings"||a.type==="HYSA"||a.type==="Checking")).reduce((s,a)=>s+a.balance,0);
-  const fSavings=accounts.filter(a=>a.owner==="fiance").reduce((s,a)=>s+a.balance,0);
-  const combinedLiquid=mySavings+fSavings;
-  const cushion=combinedLiquid-totalCC-downNeeded-closing;
-  const mortgageRate=scoreToRate(profile.creditScore);
-  const loanAmt=homePrice-downNeeded;
-  const monthlyMortgage=calcMortgage(loanAmt,mortgageRate);
-  const dti=((monthlyMortgage+slPayment+300)/grossMonthly)*100;
-
   const handleLogin=userKey=>setLoginTarget(userKey);
   const handleLoginSuccess=(userKey,newPwd)=>{if(newPwd){const upd={...auth,[userKey]:newPwd};setAuth(upd);store.save("fp2:auth",upd);}setCurrentUser(userKey);setLoginTarget(null);lastActivity.current=Date.now();};
   const handleLogout=()=>setCurrentUser(null);
@@ -124,9 +102,9 @@ export default function App(){
     <VersionBadge/>
     {loginTarget&&<LoginModal user={loginTarget} auth={auth} onSuccess={pwd=>handleLoginSuccess(loginTarget,pwd)} onClose={()=>setLoginTarget(null)}/>}
     {!currentUser&&tvMode&&<TVDisplay mealPlan={mealPlan} nextWeekPlan={nextWeekPlan} events={events} shopList={shopList} bills={bills} messages={messages} chores={chores} sharedTodos={appSettings.sharedTodoEnabled?sharedTodos:null} appSettings={appSettings} onExit={exitTv} onLogin={k=>{exitTv();setLoginTarget(k);}}/>}
-    {!currentUser&&!tvMode&&<PublicHomeScreen mealPlan={mealPlan} shopList={shopList} setShopList={setShopList} bills={bills} expenses={expenses} onLogin={handleLogin} appSettings={appSettings} messages={messages} shopSettings={shopSettings} events={events} onTv={enterTv}/>}
-    {currentUser==="brad"&&<BradDashboard {...sharedProps} accounts={accounts} setAccounts={setAccounts} debts={debts} setDebts={setDebts} expenses={expenses} setExpenses={setExpenses} goals={goals} setGoals={setGoals} transactions={transactions} setTransactions={setTransactions} pslf={pslf} setPslf={setPslf} scenario={scenario} setScenario={setScenario} auth={auth} setAuth={setAuth} totalAssets={totalAssets} totalDebtAmt={totalDebtAmt} netWorth={netWorth} totalCC={totalCC} combinedLiquid={combinedLiquid} cushion={cushion} dti={dti} mortgageRate={mortgageRate} monthlyMortgage={monthlyMortgage} loanAmt={loanAmt} surplus={surplus} takeHome={takeHome} totalExpenses={totalExpenses} slPayment={slPayment} downNeeded={downNeeded} closing={closing} homePrice={homePrice} onLogout={handleLogout}/>}
-    {currentUser==="maryBeth"&&<MaryBethDashboard {...sharedProps} expenses={expenses} debts={debts} onLogout={handleLogout}/>}
+    {!currentUser&&!tvMode&&<PublicHomeScreen mealPlan={mealPlan} shopList={shopList} setShopList={setShopList} bills={bills} onLogin={handleLogin} appSettings={appSettings} messages={messages} shopSettings={shopSettings} events={events} onTv={enterTv}/>}
+    {currentUser==="brad"&&<BradDashboard {...sharedProps} accounts={accounts} setAccounts={setAccounts} debts={debts} setDebts={setDebts} expenses={expenses} setExpenses={setExpenses} goals={goals} setGoals={setGoals} auth={auth} setAuth={setAuth} onLogout={handleLogout}/>}
+    {currentUser==="maryBeth"&&<MaryBethDashboard {...sharedProps} onLogout={handleLogout}/>}
     {currentUser==="bradyn"&&<BradynDashboard {...sharedProps} onLogout={handleLogout}/>}
     {currentUser==="parker"&&<ParkerTab {...sharedProps} onLogout={handleLogout}/>}
     {currentUser==="ryder"&&<RyderTab {...sharedProps} onLogout={handleLogout}/>}

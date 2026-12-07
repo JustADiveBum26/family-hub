@@ -461,7 +461,9 @@ function SettingsTab({profile,setProfile,appSettings,setAppSettings,shopSettings
   const [showAdmin,setShowAdmin]=useState(false);
   const [local,setLocal]=useState({...profile});
   const [saved,setSaved]=useState(false);
-  const saveProfile=()=>{setProfile(local);store.save("fp2:profile",local);setSaved(true);setTimeout(()=>setSaved(false),2000);};
+  const payKey=currentUser==="maryBeth"?"fTakeHome":"myTakeHome";
+  // Only the fields on this form: the other person's take-home may have changed since it opened.
+  const saveProfile=()=>{const u={...profile,myName:local.myName,fianceName:local.fianceName,[payKey]:local[payKey]||0};setProfile(u);store.save("fp2:profile",u);setSaved(true);setTimeout(()=>setSaved(false),2000);};
   const saveSettings=u=>{setAppSettings(u);store.save("fp2:appSettings",u);};
   const toggleAdultChore=key=>{const u={...appSettings,showAdultChores:{...appSettings.showAdultChores,[key]:!appSettings.showAdultChores?.[key]}};saveSettings(u);};
   const saveShopSettings=u=>{setShopSettings(u);store.save("fp2:shopSettings",u);};
@@ -523,12 +525,9 @@ function SettingsTab({profile,setProfile,appSettings,setAppSettings,shopSettings
     {isParent&&<div style={S.card}>
       <div style={S.h2}>Profile</div>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:12,marginBottom:14}}>
-        <div><div style={S.label}>Your Name</div><input style={S.input} value={local.myName} onChange={e=>setLocal({...local,myName:e.target.value})}/></div>
-        <div><div style={S.label}>Partner Name</div><input style={S.input} value={local.fianceName} onChange={e=>setLocal({...local,fianceName:e.target.value})}/></div>
-        <div><div style={S.label}>Your Income</div><input style={S.input} type="number" value={local.myIncome} onChange={e=>setLocal({...local,myIncome:+e.target.value})}/></div>
-        <div><div style={S.label}>Partner Income</div><input style={S.input} type="number" value={local.fIncome} onChange={e=>setLocal({...local,fIncome:+e.target.value})}/></div>
-        <div><div style={S.label}>Credit Score</div><input style={S.input} type="number" value={local.creditScore} onChange={e=>setLocal({...local,creditScore:+e.target.value})}/></div>
-        <div><div style={S.label}>Months to PSLF</div><input style={S.input} type="number" value={local.pslfMonths} onChange={e=>setLocal({...local,pslfMonths:+e.target.value})}/></div>
+        <div><div style={S.label}>Brad's Display Name</div><input style={S.input} value={local.myName} onChange={e=>setLocal({...local,myName:e.target.value})}/></div>
+        <div><div style={S.label}>Mary Beth's Display Name</div><input style={S.input} value={local.fianceName} onChange={e=>setLocal({...local,fianceName:e.target.value})}/></div>
+        <div><div style={S.label}>Your Monthly Take-Home</div><input style={S.input} type="number" placeholder="After taxes and deductions" value={local[payKey]||""} onChange={e=>setLocal({...local,[payKey]:+e.target.value})}/></div>
       </div>
       <button style={S.btn()} onClick={saveProfile}>{saved?"✓ Saved!":"Save Profile"}</button>
     </div>}
@@ -635,7 +634,7 @@ function SettingsTab({profile,setProfile,appSettings,setAppSettings,shopSettings
           </div>}
         </div>
         {currentUser==="brad"&&<div style={{...S.row,padding:"10px 0"}}>
-          <div><div style={{fontSize:14,color:S.T.text}}>Finance Suite</div><div style={{fontSize:12,color:S.T.sub}}>Show the Finance tab (accounts, debts, budget, goals, statements, PSLF) — a self-contained area, separate from the rest of the app</div></div>
+          <div><div style={{fontSize:14,color:S.T.text}}>Finance Suite</div><div style={{fontSize:12,color:S.T.sub}}>Show the Finance tab (overview, accounts, debts, budget, goals)</div></div>
           <button onClick={()=>saveSettings({...appSettings,financeEnabled:!(appSettings.financeEnabled!==false)})} style={{...S.btn(appSettings.financeEnabled!==false?"#4CAF50":S.T.border),padding:"7px 16px",fontSize:12}}>{appSettings.financeEnabled!==false?"ON":"OFF"}</button>
         </div>}
       </div>
@@ -1383,7 +1382,7 @@ function MealDetailModal({detailSlot,setDetailSlot,mealPlan,mealDetails,wk,shopL
 }
 
 // ── MEALS TAB ─────────────────────────────────────────────────────────────────
-function MealsTab({mealPlans,setMealPlans,shopList,setShopList,mealSuggestions,setMealSuggestions,shopRequests,setShopRequests,mealDetails,setMealDetails,mealFavs,setMealFavs,shopStaples,setShopStaples,shopSettings,profile,expenses,S}){
+function MealsTab({mealPlans,setMealPlans,shopList,setShopList,mealSuggestions,setMealSuggestions,shopRequests,setShopRequests,mealDetails,setMealDetails,mealFavs,setMealFavs,shopStaples,setShopStaples,shopSettings,profile,S}){
   // Week navigation: plans are stored per week (keyed by Monday's date), so the
   // family can plan next week and look back at past menus.
   const curWk=weekKeyOf();
@@ -1543,11 +1542,7 @@ function MealsTab({mealPlans,setMealPlans,shopList,setShopList,mealSuggestions,s
   const declineReq=id=>saveReqs(shopRequests.map(r=>r.id===id?{...r,status:"declined"}:r));
   const pendS=mealSuggestions.filter(s=>s.status==="pending"),pendR=shopRequests.filter(r=>r.status==="pending");
   const unchecked=shopList.filter(i=>!i.checked),checked=shopList.filter(i=>i.checked);
-  // Bridges the shopping list to BudgetTab's Food category: an optional
-  // per-item price adds up to a running estimated total, shown against
-  // whatever's actually budgeted for Food this month (if any).
   const listEstTotal=unchecked.reduce((s,i)=>s+(+i.price||0),0);
-  const foodBudget=(expenses||[]).find(c=>c.category==="Food")?.items.reduce((s,i)=>s+(+i.amount||0),0)||0;
   const filteredItems=unchecked.filter(i=>(filterStore==="All"||i.store===filterStore)&&(filterCat==="All"||i.category===filterCat));
   const groupedByStore=filterStore==="All"
     ?[...new Set(filteredItems.map(i=>i.store||"No Store"))].reduce((acc,s)=>{const items=filteredItems.filter(i=>(i.store||"No Store")===s);if(items.length>0)acc[s]=items;return acc;},{})
@@ -1656,7 +1651,7 @@ function MealsTab({mealPlans,setMealPlans,shopList,setShopList,mealSuggestions,s
             <button style={S.btn()} onClick={()=>{setShowAdd(!showAdd);setBulkRows([blankRow(),blankRow(),blankRow(),blankRow(),blankRow()])}}>{showAdd?"Cancel":"Add Item"}</button>
           </div>
         </div>
-        {listEstTotal>0&&<div style={{fontSize:12,color:foodBudget>0&&listEstTotal>foodBudget?"#f44336":S.T.sub,marginBottom:10}}>Est. total: <strong style={{color:S.T.text}}>{fmt(listEstTotal)}</strong>{foodBudget>0?` of ${fmt(foodBudget)} Food budget${listEstTotal>foodBudget?" — over":""}`:""}</div>}
+        {listEstTotal>0&&<div style={{fontSize:12,color:S.T.sub,marginBottom:10}}>Est. total: <strong style={{color:S.T.text}}>{fmt(listEstTotal)}</strong></div>}
         {showAdd&&addMode==="single"&&<div style={{marginBottom:14,padding:12,background:S.T.bg,borderRadius:8}}>
           <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(120px,1fr))",gap:8,marginBottom:8}}>
             <div><div style={S.label}>Item</div><input style={S.input} placeholder="e.g. Milk" value={newItem.name} onChange={e=>setNewItem({...newItem,name:e.target.value})}/></div>

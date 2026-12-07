@@ -1,7 +1,7 @@
 // ── Per-user dashboards ────────────────────────────────────────────────────────
 import { useState } from "react";
 import { store } from "./store";
-import { DAYS, MEAL_TYPES, SHOP_CATS, SHOP_STORES, fmt, makeS, makeKidS } from "./constants";
+import { DAYS, MEAL_TYPES, SHOP_CATS, SHOP_STORES, makeS, makeKidS } from "./constants";
 import { ShoppingListView, UserHeader, ThemePicker, PersonalHomeScreen, BillsBanner, WeatherScroll } from "./shared";
 import { ChoresTab, KidChoreView, MessageBoard, SettingsTab, BillsTab, MealDetailModal, MealsTab, BradynLedger, TodoTab, SharedTodoTab, AllowanceCard, AllowanceOverview } from "./family";
 import { FinanceHub } from "./finance";
@@ -254,7 +254,7 @@ function DashboardShell({userKey,groups,badges,extraHeader,maxWidth=1300,appSett
 
 // ── BRAD DASHBOARD ────────────────────────────────────────────────────────────
 function BradDashboard(props){
-  const {onLogout,auth,setAuth,netWorth,accounts,setAccounts,debts,setDebts,expenses,setExpenses,goals,setGoals,transactions,setTransactions,pslf,setPslf,scenario,setScenario,profile,setProfile,mealPlan,nextWeekPlan,mealPlans,setMealPlans,mealFavs,setMealFavs,shopList,setShopList,mealSuggestions,setMealSuggestions,shopRequests,setShopRequests,bills,setBills,billHistory,setBillHistory,billTemplates,setBillTemplates,totalAssets,totalDebtAmt,totalCC,combinedLiquid,cushion,dti,mortgageRate,monthlyMortgage,loanAmt,surplus,takeHome,totalExpenses,slPayment,downNeeded,closing,homePrice,chores,setChores,messages,setMessages,appSettings,setAppSettings,mealDetails,setMealDetails,shopSettings,setShopSettings,payAccounts,setPayAccounts,bradynLedger,setBradynLedger,events,setEvents,todos,setTodos,sharedTodos,setSharedTodos,shopStaples,setShopStaples,choreLog,setChoreLog,allowance,setAllowance}=props;
+  const {onLogout,auth,setAuth,accounts,setAccounts,debts,setDebts,expenses,setExpenses,goals,setGoals,profile,setProfile,mealPlan,nextWeekPlan,mealPlans,setMealPlans,mealFavs,setMealFavs,shopList,setShopList,mealSuggestions,setMealSuggestions,shopRequests,setShopRequests,bills,setBills,billHistory,setBillHistory,billTemplates,setBillTemplates,chores,setChores,messages,setMessages,appSettings,setAppSettings,mealDetails,setMealDetails,shopSettings,setShopSettings,payAccounts,setPayAccounts,bradynLedger,setBradynLedger,events,setEvents,todos,setTodos,sharedTodos,setSharedTodos,shopStaples,setShopStaples,choreLog,setChoreLog,allowance,setAllowance}=props;
   const [tab,setTab]=useState("home");
   const saveTodos=u=>{const updated={...todos,brad:u};setTodos(updated);store.save("fp2:todos",updated);};
   const todoOn=appSettings?.todoEnabled?.brad!==false;
@@ -271,12 +271,11 @@ function BradDashboard(props){
     {g:"Settings",tabs:[{id:"settings",label:"Settings",icon:"⚙️"}]},
   ];
   return(
-    <DashboardShell userKey="brad" groups={GROUPS} badges={{meals:pendingCount,board:msgPending}} maxWidth={1400} appSettings={appSettings} setAppSettings={setAppSettings} shopList={shopList} setShopList={setShopList} shopSettings={shopSettings} bills={bills} onLogout={onLogout} tab={tab} setTab={setTab}
-      extraHeader={S=><div style={{fontSize:13,color:S.T.accent,fontFamily:"monospace"}}>{fmt(netWorth)} net worth</div>}>
+    <DashboardShell userKey="brad" groups={GROUPS} badges={{meals:pendingCount,board:msgPending}} maxWidth={1400} appSettings={appSettings} setAppSettings={setAppSettings} shopList={shopList} setShopList={setShopList} shopSettings={shopSettings} bills={bills} onLogout={onLogout} tab={tab} setTab={setTab}>
       {S=>(<>
         {tab==="home"&&<PersonalHomeScreen currentUser="brad" myTodos={todoOn?todos?.brad:null} onOpenMyTodos={()=>setTab("todo")} sharedTodos={sharedTodoOn?sharedTodos:null} onOpenTodos={()=>setTab("stodo")} onOpenBills={()=>setTab("bills")} mealPlan={mealPlan} nextWeekPlan={nextWeekPlan} bills={bills||[]} chores={chores||[]} setChores={setChores} choreLog={choreLog} setChoreLog={setChoreLog} messages={messages||[]} appSettings={appSettings} events={events} setEvents={setEvents} S={S}/>}
         {tab==="cal"&&<CalendarTab events={events} setEvents={setEvents} currentUser="brad" canEdit={true} S={S}/>}
-        {tab==="meals"&&<MealsTab mealPlans={mealPlans} setMealPlans={setMealPlans} shopList={shopList} setShopList={setShopList} mealSuggestions={mealSuggestions} setMealSuggestions={setMealSuggestions} shopRequests={shopRequests} setShopRequests={setShopRequests} mealDetails={mealDetails} setMealDetails={setMealDetails} mealFavs={mealFavs} setMealFavs={setMealFavs} shopStaples={shopStaples} setShopStaples={setShopStaples} shopSettings={shopSettings} profile={profile} expenses={expenses} S={S}/>}
+        {tab==="meals"&&<MealsTab mealPlans={mealPlans} setMealPlans={setMealPlans} shopList={shopList} setShopList={setShopList} mealSuggestions={mealSuggestions} setMealSuggestions={setMealSuggestions} shopRequests={shopRequests} setShopRequests={setShopRequests} mealDetails={mealDetails} setMealDetails={setMealDetails} mealFavs={mealFavs} setMealFavs={setMealFavs} shopStaples={shopStaples} setShopStaples={setShopStaples} shopSettings={shopSettings} profile={profile} S={S}/>}
         {tab==="chores"&&<ChoresTab chores={chores} setChores={setChores} choreLog={choreLog} setChoreLog={setChoreLog} appSettings={appSettings} S={S} currentUser="brad"/>}
         {tab==="todo"&&todoOn&&<TodoTab items={todos?.brad} onSave={saveTodos} S={S} user="brad" setTodos={setTodos} setSharedTodos={setSharedTodos} sharedOn={sharedTodoOn}/>}
         {tab==="stodo"&&sharedTodoOn&&<SharedTodoTab items={sharedTodos} setItems={setSharedTodos} setTodos={setTodos} currentUser="brad" S={S}/>}
@@ -284,7 +283,7 @@ function BradDashboard(props){
         {tab==="bills"&&<BillsTab bills={bills} setBills={setBills} billHistory={billHistory} setBillHistory={setBillHistory} billTemplates={billTemplates} setBillTemplates={setBillTemplates} me="brad" appSettings={appSettings} setAppSettings={setAppSettings} profile={profile} payAccounts={payAccounts} S={S}/>}
         {tab==="bradynledger"&&<BradynLedger ledger={bradynLedger||[]} setLedger={setBradynLedger} currentUser="brad" S={S}/>}
         {tab==="allowance"&&<AllowanceOverview log={allowance} setLog={setAllowance} chores={chores} setChores={setChores} S={S}/>}
-        {tab==="finance"&&financeOn&&<FinanceHub profile={profile} pslf={pslf} setPslf={setPslf} accounts={accounts} setAccounts={setAccounts} debts={debts} setDebts={setDebts} expenses={expenses} setExpenses={setExpenses} transactions={transactions} setTransactions={setTransactions} goals={goals} setGoals={setGoals} netWorth={netWorth} combinedLiquid={combinedLiquid} totalCC={totalCC} cushion={cushion} dti={dti} mortgageRate={mortgageRate} monthlyMortgage={monthlyMortgage} surplus={surplus} takeHome={takeHome} totalExpenses={totalExpenses} slPayment={slPayment} downNeeded={downNeeded} closing={closing} homePrice={homePrice} scenario={scenario} setScenario={setScenario} S={S}/>}
+        {tab==="finance"&&financeOn&&<FinanceHub profile={profile} accounts={accounts} setAccounts={setAccounts} debts={debts} setDebts={setDebts} expenses={expenses} setExpenses={setExpenses} goals={goals} setGoals={setGoals} S={S}/>}
         {tab==="settings"&&<SettingsTab profile={profile} setProfile={setProfile} appSettings={appSettings} setAppSettings={setAppSettings} shopSettings={shopSettings} setShopSettings={setShopSettings} payAccounts={payAccounts} setPayAccounts={setPayAccounts} auth={auth} setAuth={setAuth} S={S} currentUser="brad"/>}
       </>)}
     </DashboardShell>
@@ -292,7 +291,7 @@ function BradDashboard(props){
 }
 
 // ── MARY BETH DASHBOARD ───────────────────────────────────────────────────────
-function MaryBethDashboard({bills,setBills,billHistory,setBillHistory,billTemplates,setBillTemplates,mealPlan,nextWeekPlan,mealPlans,setMealPlans,mealFavs,setMealFavs,shopStaples,setShopStaples,shopList,setShopList,mealSuggestions,setMealSuggestions,shopRequests,setShopRequests,profile,setProfile,expenses,debts,chores,setChores,messages,setMessages,appSettings,setAppSettings,mealDetails,setMealDetails,shopSettings,setShopSettings,payAccounts,setPayAccounts,events,setEvents,todos,setTodos,sharedTodos,setSharedTodos,choreLog,setChoreLog,allowance,setAllowance,onLogout}){
+function MaryBethDashboard({bills,setBills,billHistory,setBillHistory,billTemplates,setBillTemplates,mealPlan,nextWeekPlan,mealPlans,setMealPlans,mealFavs,setMealFavs,shopStaples,setShopStaples,shopList,setShopList,mealSuggestions,setMealSuggestions,shopRequests,setShopRequests,profile,setProfile,chores,setChores,messages,setMessages,appSettings,setAppSettings,mealDetails,setMealDetails,shopSettings,setShopSettings,payAccounts,setPayAccounts,events,setEvents,todos,setTodos,sharedTodos,setSharedTodos,choreLog,setChoreLog,allowance,setAllowance,onLogout}){
   const [tab,setTab]=useState("home");
   const saveTodos=u=>{const updated={...todos,maryBeth:u};setTodos(updated);store.save("fp2:todos",updated);};
   const todoOn=appSettings?.todoEnabled?.maryBeth!==false;
@@ -309,7 +308,7 @@ function MaryBethDashboard({bills,setBills,billHistory,setBillHistory,billTempla
       {S=>(<>
         {tab==="home"&&<PersonalHomeScreen currentUser="maryBeth" myTodos={todoOn?todos?.maryBeth:null} onOpenMyTodos={()=>setTab("todo")} sharedTodos={sharedTodoOn?sharedTodos:null} onOpenTodos={()=>setTab("stodo")} onOpenBills={()=>setTab("bills")} mealPlan={mealPlan} nextWeekPlan={nextWeekPlan} bills={bills||[]} chores={chores||[]} setChores={setChores} choreLog={choreLog} setChoreLog={setChoreLog} messages={messages||[]} appSettings={appSettings} events={events} setEvents={setEvents} S={S}/>}
         {tab==="cal"&&<CalendarTab events={events} setEvents={setEvents} currentUser="maryBeth" canEdit={true} S={S}/>}
-        {tab==="meals"&&<MealsTab mealPlans={mealPlans} setMealPlans={setMealPlans} shopList={shopList} setShopList={setShopList} mealSuggestions={mealSuggestions} setMealSuggestions={setMealSuggestions} shopRequests={shopRequests} setShopRequests={setShopRequests} mealDetails={mealDetails} setMealDetails={setMealDetails} mealFavs={mealFavs} setMealFavs={setMealFavs} shopStaples={shopStaples} setShopStaples={setShopStaples} shopSettings={shopSettings} profile={profile} expenses={expenses} S={S}/>}
+        {tab==="meals"&&<MealsTab mealPlans={mealPlans} setMealPlans={setMealPlans} shopList={shopList} setShopList={setShopList} mealSuggestions={mealSuggestions} setMealSuggestions={setMealSuggestions} shopRequests={shopRequests} setShopRequests={setShopRequests} mealDetails={mealDetails} setMealDetails={setMealDetails} mealFavs={mealFavs} setMealFavs={setMealFavs} shopStaples={shopStaples} setShopStaples={setShopStaples} shopSettings={shopSettings} profile={profile} S={S}/>}
         {tab==="chores"&&<ChoresTab chores={chores} setChores={setChores} choreLog={choreLog} setChoreLog={setChoreLog} appSettings={appSettings} S={S} currentUser="maryBeth"/>}
         {tab==="todo"&&todoOn&&<TodoTab items={todos?.maryBeth} onSave={saveTodos} S={S} user="maryBeth" setTodos={setTodos} setSharedTodos={setSharedTodos} sharedOn={sharedTodoOn}/>}
         {tab==="stodo"&&sharedTodoOn&&<SharedTodoTab items={sharedTodos} setItems={setSharedTodos} setTodos={setTodos} currentUser="maryBeth" S={S}/>}

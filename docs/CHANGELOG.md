@@ -8,6 +8,18 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v81 — Finance starts empty, adds up correctly, drops house-buying screens
+Sample accounts, debts, goals and PSLF figures are gone from the defaults.
+Negative amounts now show a minus sign, retirement no longer counts as cash,
+and "left over" subtracts every debt payment. Student loans can be marked
+"expected to be forgiven": the payment counts, the balance stays out of net
+worth. Removed: the $500k house assumptions, scenario sliders, Statements and
+the PSLF tracker (saved PSLF data is kept). Each person enters their own
+monthly take-home in Settings. Net worth left the header, the shopping list no
+longer shows the Food budget, and deletes in Finance take two taps.
+
+## v79 — live sync, and no saving over data that failed to load
+
 ## v80 — live sync, and no saving over data that failed to load
 Data used to load once when the page opened, so an old tab could save its
 stale copy over newer entries. The app now listens for changes and updates

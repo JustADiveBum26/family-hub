@@ -117,7 +117,12 @@ function VersionBadge(){
   </div>);
 }
 
-function Ring({pct:p=0,size=80,stroke=8,color=GOLD,label,sub}){const r=(size-stroke)/2,circ=2*Math.PI*r,filled=circ*Math.min(p/100,1);return(<div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:4}}><div style={{position:"relative",width:size,height:size}}><svg width={size} height={size} style={{transform:"rotate(-90deg)"}}><circle cx={size/2} cy={size/2} r={r} fill="none" stroke="#1a1a0f" strokeWidth={stroke}/><circle cx={size/2} cy={size/2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={`${filled} ${circ}`} style={{transition:"stroke-dasharray 0.6s"}}/></svg>{label&&<div style={{position:"absolute",inset:0,display:"flex",alignItems:"center",justifyContent:"center",fontSize:13,fontWeight:"bold",color}}>{label}</div>}</div>{sub&&<div style={{fontSize:10,color:"#888",textAlign:"center",maxWidth:80}}>{sub}</div>}</div>);}
+// First tap arms the button, a second within 4 seconds deletes.
+function ConfirmDelete({onConfirm,S,label="✕"}){
+  const [armed,setArmed]=useState(false);
+  useEffect(()=>{if(!armed)return;const id=setTimeout(()=>setArmed(false),4000);return()=>clearTimeout(id);},[armed]);
+  return <button style={armed?{...S.btn("#f44336"),padding:"6px 11px",fontSize:12}:S.btnDanger} onClick={()=>armed?onConfirm():setArmed(true)}>{armed?"Delete?":label}</button>;
+}
 function Bar({value,max,color=GOLD,height=6}){return <div style={{background:"#1a1a0f",borderRadius:4,height,overflow:"hidden"}}><div style={{width:`${Math.min(value/Math.max(max,1)*100,100)}%`,height:"100%",background:color,borderRadius:4,transition:"width 0.5s"}}/></div>;}
 
 function PinPad({onSubmit,color="#ff6b35",error}){
@@ -480,7 +485,7 @@ function ThemePicker({currentTheme,onSelect,S}){
 }
 
 // ── PUBLIC HOME SCREEN ────────────────────────────────────────────────────────
-function PublicHomeScreen({mealPlan,shopList,setShopList,bills,expenses,onLogin,appSettings,messages,shopSettings,events,onTv}){
+function PublicHomeScreen({mealPlan,shopList,setShopList,bills,onLogin,appSettings,messages,shopSettings,events,onTv}){
   const today=new Date(),tn=todayName();
   const [showShopView,setShowShopView]=useState(false);
   const [popupDay,setPopupDay]=useState(null);
@@ -532,7 +537,7 @@ function DayPills({selected,onToggle,S}){
 }
 
 export {
-  Ring, Bar, PinPad, ShoppingListView, LoginModal, WeatherScroll, BillsBanner,
+  ConfirmDelete, Bar, PinPad, ShoppingListView, LoginModal, WeatherScroll, BillsBanner,
   QuickAddChip, SavedListCard, ApprovalRow, EditFormCard,
   PinnedAnnouncements, WeeklyChoreBoard, PersonalHomeScreen, UserHeader,
   ThemePicker, PublicHomeScreen, DayPills, SaveStatusBadge, VersionBadge, DueTag,

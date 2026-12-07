@@ -3,8 +3,9 @@ import { store } from "./store.js";
 const DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
 const DSHORT=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 const MEAL_TYPES=["Breakfast","Lunch","Dinner"];
-const CATS=["Housing","Food","Transport","Subscriptions","Healthcare","Utilities","Entertainment","Personal","Savings","Income","Other"];
-const ACCT_TYPES=["Checking","Savings","HYSA","Investment","Brokerage","TSP","Roth IRA","Traditional IRA","401k","Other"];
+const ACCT_TYPES=["Checking","Savings","HYSA","Investment","Brokerage","TSP","Roth IRA","Traditional IRA","401k","Home","Other"];
+const CASH_TYPES=["Checking","Savings","HYSA"];
+const RETIREMENT_TYPES=["TSP","Roth IRA","Traditional IRA","401k"];
 const DEBT_TYPES=["Credit Card","Student Loan","Auto","Mortgage","Personal Loan","Medical","Other"];
 const BILL_CATS=["Utilities","Housing","Insurance","Subscriptions","Medical","Auto","Food","Other"];
 const SHOP_CATS=["Grocery","Dairy","Produce","Meat","Snacks","Beverages","Household","Personal Care","Other"];
@@ -17,7 +18,7 @@ const TIMEOUT_MS=5*60*1000;
 const POINT_VALUE=0.10;
 // Bumped by hand alongside each commit's "vNN: ..." message, so the number
 // shown in the app (VersionBadge in shared.jsx) always matches git history.
-const APP_VERSION="80";
+const APP_VERSION="81";
 
 const THEMES={
   dark:{bg:"#0d0d08",card:"#141410",border:"#2a2a18",text:"#e8e0c8",sub:"#888",accent:GOLD,name:"Dark Gold"},
@@ -36,13 +37,8 @@ const USERS=[
 ];
 
 const D={
-  profile:{myName:"Brad",fianceName:"Mary Beth",myIncome:100000,fIncome:100000,creditScore:710,pslfMonths:24},
-  accounts:[{id:1,name:"Checking",owner:"me",type:"Checking",balance:5000,institution:"Bank"},{id:2,name:"HYSA",owner:"me",type:"HYSA",balance:90000,institution:"Ally",apy:4.5},{id:3,name:"TSP",owner:"me",type:"TSP",balance:25000,institution:"TSP",monthlyContrib:500},{id:4,name:"Roth IRA",owner:"me",type:"Roth IRA",balance:8000,institution:"Fidelity",monthlyContrib:200},{id:5,name:"Checking",owner:"fiance",type:"Checking",balance:5000,institution:"Bank"},{id:6,name:"HYSA",owner:"fiance",type:"HYSA",balance:45000,institution:"Marcus",apy:4.5}],
-  debts:[{id:1,name:"Card 1",type:"Credit Card",balance:15000,rate:22,minPayment:300,owner:"me"},{id:2,name:"Card 2",type:"Credit Card",balance:10000,rate:19,minPayment:200,owner:"me"},{id:3,name:"Card 3",type:"Credit Card",balance:5000,rate:24,minPayment:100,owner:"me"},{id:4,name:"Student Loans",type:"Student Loan",balance:120000,rate:0,minPayment:400,owner:"me",pslf:true},{id:5,name:"Car Lease",type:"Auto",balance:8000,rate:0,minPayment:300,owner:"me"}],
-  expenses:[{id:1,category:"Housing",items:[{id:11,name:"Rent",amount:2000,due:1},{id:12,name:"Renters Insurance",amount:30,due:15}]},{id:2,category:"Food",items:[{id:21,name:"Groceries",amount:600,due:0},{id:22,name:"Dining Out",amount:300,due:0}]},{id:3,category:"Transport",items:[{id:31,name:"Car Lease",amount:300,due:5},{id:32,name:"Gas",amount:150,due:0}]},{id:4,category:"Subscriptions",items:[{id:41,name:"Netflix",amount:18,due:12},{id:42,name:"Spotify",amount:11,due:8},{id:43,name:"Gym",amount:50,due:1}]},{id:5,category:"Healthcare",items:[{id:51,name:"Health Insurance",amount:200,due:1}]},{id:6,category:"Utilities",items:[{id:61,name:"Electric",amount:100,due:20},{id:62,name:"Internet",amount:60,due:15}]}],
-  goals:[{id:1,name:"House Down Payment",icon:"🏡",target:100000,saved:50000,date:"2025-12-01",color:GOLD},{id:2,name:"Emergency Fund",icon:"🛡",target:25000,saved:10000,date:"2025-06-01",color:"#2196F3"},{id:3,name:"Wedding",icon:"💍",target:10000,saved:2000,date:"2026-06-01",color:"#E91E63"},{id:4,name:"Vacation",icon:"✈️",target:5000,saved:500,date:"2025-09-01",color:"#4CAF50"},{id:5,name:"Retirement",icon:"🌅",target:50000,saved:33000,date:"2030-01-01",color:"#9C27B0"}],
-  transactions:[],
-  pslf:{totalPayments:120,qualifyingPayments:96,pslfMonths:24,certDue:"2025-09-01",employer:"Federal Agency",idrPlan:"SAVE",notes:""},
+  profile:{myName:"Brad",fianceName:"Mary Beth",myTakeHome:0,fTakeHome:0},
+  accounts:[],debts:[],expenses:[],goals:[],
   bills:[],shopList:[],mealSuggestions:[],shopRequests:[],
   auth:{brad:null,maryBeth:null,bradyn:null,parker:null,ryder:null},
   chores:[],messages:[],billHistory:[],choreLog:[],allowance:{},
@@ -58,10 +54,21 @@ const D={
   },
 };
 
-const fmt=n=>"$"+Math.abs(Math.round(n)).toLocaleString();
-const calcMortgage=(p,r,y=30)=>{const m=r/12/100;return p*(m*Math.pow(1+m,y*12))/(Math.pow(1+m,y*12)-1);};
-const scoreToRate=s=>s>=760?6.75:s>=740?6.875:s>=720?7.0:s>=700?7.25:s>=680?7.5:7.875;
-const calcPayoff=(bal,rate,pay)=>{if(pay<=0||bal<=0)return 0;const r=rate/100/12;if(r>0&&pay<=bal*r)return 999;if(r===0)return Math.ceil(bal/pay);return Math.ceil(-Math.log(1-(bal*r)/pay)/Math.log(1+r));};
+const fmt=n=>(Math.round(n)<0?"−":"")+"$"+Math.abs(Math.round(n)).toLocaleString();
+// Debts flagged pslf are expected to be forgiven: their payment counts, their
+// balance doesn't.
+const financeSummary=({profile,accounts,debts,expenses})=>{
+  const sum=(list,f)=>list.reduce((s,x)=>s+(+f(x)||0),0),bal=x=>x.balance;
+  const counted=debts.filter(d=>!d.pslf);
+  const homes=accounts.filter(a=>a.type==="Home"),mortgages=counted.filter(d=>d.type==="Mortgage");
+  const takeHome=(+profile.myTakeHome||0)+(+profile.fTakeHome||0);
+  const budget=sum(expenses,c=>sum(c.items,i=>i.amount)),payments=sum(debts,d=>d.minPayment);
+  const debt=sum(counted,bal);
+  return{netWorth:sum(accounts,bal)-debt,cash:sum(accounts.filter(a=>CASH_TYPES.includes(a.type)),bal),
+    retirement:sum(accounts.filter(a=>RETIREMENT_TYPES.includes(a.type)),bal),
+    hasHome:homes.length>0,homeEquity:sum(homes,bal)-sum(mortgages,bal),
+    debt,forgiven:sum(debts.filter(d=>d.pslf),bal),takeHome,budget,payments,leftOver:takeHome-budget-payments};
+};
 const todayName=()=>{const d=new Date().getDay();return DAYS[d===0?6:d-1];};
 // A bill is fully paid when everyone responsible has marked it: both people for
 // shared bills, just the owner for owner-only bills. Fully paid bills live in
@@ -216,9 +223,9 @@ function makeKidS({pageBg,accentRgb,accent,text,sub,bg}){
 }
 
 export {
-  DAYS, DSHORT, MEAL_TYPES, CATS, ACCT_TYPES, DEBT_TYPES, BILL_CATS, SHOP_CATS, SHOP_STORES,
+  DAYS, DSHORT, MEAL_TYPES, ACCT_TYPES, CASH_TYPES, RETIREMENT_TYPES, DEBT_TYPES, BILL_CATS, SHOP_CATS, SHOP_STORES,
   CHORE_MASTER, GOLD, BORDER, TIMEOUT_MS, POINT_VALUE, APP_VERSION, THEMES, USERS,
-  D, fmt, calcMortgage, scoreToRate, calcPayoff, todayName, billPaid,
+  D, fmt, financeSummary, todayName, billPaid,
   weekKeyOf, weekKeyOffset, dateOfWeekDay, weekLabel, normalizeWeek, localISO,
   todayISO, isoDateForDayName, logChoreDone, unlogChoreDone, addMonthToDate,
   daysUntil, canShowChoreRow, sortOpenTodos, shortDate, dueLabel, shareTodo, completeLinkedTodo, syncLinkedPersonal, syncLinkedShared,

@@ -42,6 +42,20 @@ async function noteSmallTargets(page, testInfo, label) {
 
 const shot = (page, name) => page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: false });
 
+// Adds one long-named account and debt first, so the rows are checked too.
+async function checkFinanceSections(page, size) {
+  for (const section of ["accounts", "debts", "budget", "goals", "overview"]) {
+    await page.locator(`button[data-section="${section}"]`).click();
+    if (section === "accounts" || section === "debts") {
+      await page.getByPlaceholder(section === "accounts" ? "Main Checking" : "e.g. Mortgage").fill("A fairly long example name");
+      await page.locator('input[type="number"][placeholder="0"]').first().fill("1234567");
+      await page.getByRole("button", { name: "Add", exact: true }).click();
+    }
+    await expectNoSidewaysScroll(page);
+    await shot(page, `${size}-finance-${section}`);
+  }
+}
+
 for (const [name, vp, touch] of [["phone", PHONE, true], ["tablet", TABLET, true], ["laptop", LAPTOP, false]]) {
   test.describe(`${name} ${tag(vp)}`, () => {
     test.use({ viewport: vp, hasTouch: touch, isMobile: name === "phone" });
@@ -77,6 +91,7 @@ for (const [name, vp, touch] of [["phone", PHONE, true], ["tablet", TABLET, true
           await expectNoSidewaysScroll(page);
           await shot(page, `${name}-${who.replace(" ", "").toLowerCase()}-${id}`);
           if (id === "home") await noteSmallTargets(page, testInfo, `${who} home`);
+          if (id === "finance") await checkFinanceSections(page, name);
         }
       }
       expect(errors).toEqual([]);
