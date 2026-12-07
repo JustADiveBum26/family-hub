@@ -45,50 +45,35 @@ export default function App(){
   const lastActivity=useRef(Date.now());
   const timerRef=useRef(null);
 
-  const loadAll=useCallback(async()=>{
-    const [p,a,d,e,g,t,ps,bl,sl,ms,sr,au,ch,mg,bh,as,md,ss,pa,bn,evts,mps,mf,td,stp,cl,al,sTd,btp]=await Promise.all([
-      store.load("fp2:profile",D.profile),store.load("fp2:accounts",D.accounts),
-      store.load("fp2:debts",D.debts),store.load("fp2:expenses",D.expenses),
-      store.load("fp2:goals",D.goals),store.load("fp2:transactions",D.transactions),
-      store.load("fp2:pslf",D.pslf),store.load("fp2:bills",D.bills),
-      store.load("fp2:shopList",D.shopList),
-      store.load("fp2:mealSuggestions",D.mealSuggestions),store.load("fp2:shopRequests",D.shopRequests),
-      store.load("fp2:auth",D.auth),store.load("fp2:chores",D.chores),
-      store.load("fp2:messages",D.messages),store.load("fp2:billHistory",D.billHistory),
-      store.load("fp2:appSettings",D.appSettings),store.load("fp2:mealDetails",{}),
-      store.load("fp2:shopSettings",D.shopSettings),store.load("fp2:payAccounts",D.payAccounts),
-      store.load("fp2:bradynLedger",[]),
-      store.load("fp2:events",[]),
-      store.load("fp2:mealPlans",null),
-      store.load("fp2:mealFavs",[]),
-      store.load("fp2:todos",D.todos),
-      store.load("fp2:shopStaples",[]),
-      store.load("fp2:choreLog",D.choreLog||[]),
-      store.load("fp2:allowance",D.allowance||{}),
-      store.load("fp2:sharedTodos",[]),
-      store.load("fp2:billTemplates",[]),
-    ]);
-    setProfile(p);setAccounts(a);setDebts(d);setExpenses(e);setGoals(g);setTransactions(t);setPslf(ps);
-    setBills(bl);setBillHistory(bh||[]);setBillTemplates(btp||[]);
-    // Meal plans are keyed by week (Monday's date).
-    setMealPlans(mps&&Object.keys(mps).length>0?mps:{});
-    setShopList(sl);setMealSuggestions(ms);setShopRequests(sr);
-    setAuth(au||D.auth);setChores(ch||[]);setMessages(mg||[]);
-    setMealDetails(md||{});
-    setAppSettings({...D.appSettings,...(as||{})});
-    setShopSettings({...D.shopSettings,...(ss||{})});
-    setPayAccounts({...D.payAccounts,...(pa||{})});
-    setBradynLedger(bn||[]);
-    setEvents(evts||[]);
-    setMealFavs(mf||[]);
-    setShopStaples(stp||[]);
-    setTodos({...D.todos,...(td||{})});
-    setChoreLog(cl||[]);
-    setAllowance(al||{});
-    setSharedTodos(sTd||[]);
-    setLoaded(true);
+  const [loadFailed,setLoadFailed]=useState(false);
+  const lastRaw=useRef({});
+  useEffect(()=>{
+    const apply={
+      "fp2:profile":setProfile,"fp2:accounts":setAccounts,"fp2:debts":setDebts,"fp2:expenses":setExpenses,
+      "fp2:goals":setGoals,"fp2:transactions":setTransactions,"fp2:pslf":setPslf,"fp2:bills":setBills,
+      "fp2:billHistory":v=>setBillHistory(v||[]),"fp2:billTemplates":v=>setBillTemplates(v||[]),
+      "fp2:mealPlans":v=>setMealPlans(v||{}),"fp2:shopList":setShopList,"fp2:mealSuggestions":setMealSuggestions,
+      "fp2:shopRequests":setShopRequests,"fp2:auth":v=>setAuth(v||D.auth),"fp2:chores":v=>setChores(v||[]),
+      "fp2:messages":v=>setMessages(v||[]),"fp2:mealDetails":v=>setMealDetails(v||{}),
+      "fp2:appSettings":v=>setAppSettings({...D.appSettings,...v}),
+      "fp2:shopSettings":v=>setShopSettings({...D.shopSettings,...v}),
+      "fp2:payAccounts":v=>setPayAccounts({...D.payAccounts,...v}),
+      "fp2:bradynLedger":v=>setBradynLedger(v||[]),"fp2:events":v=>setEvents(v||[]),"fp2:mealFavs":v=>setMealFavs(v||[]),
+      "fp2:shopStaples":v=>setShopStaples(v||[]),"fp2:todos":v=>setTodos({...D.todos,...v}),
+      "fp2:choreLog":v=>setChoreLog(v||[]),"fp2:allowance":v=>setAllowance(v||{}),"fp2:sharedTodos":v=>setSharedTodos(v||[]),
+    };
+    // The layout tests run with no network and need the app to render anyway.
+    if(import.meta.env.MODE==="offline-test"){setLoaded(true);return;}
+    const slow=setTimeout(()=>setLoadFailed(true),15000);
+    const stop=store.watch(raw=>{
+      Object.entries(apply).forEach(([k,set])=>{
+        if(!raw[k]||raw[k]===lastRaw.current[k])return;
+        try{set(JSON.parse(raw[k]));lastRaw.current[k]=raw[k];}catch(e){console.error("Unreadable data for",k,e);}
+      });
+      clearTimeout(slow);setLoaded(true);
+    },e=>{console.error("Firebase load error:",e);clearTimeout(slow);setLoadFailed(true);setLoaded(false);});
+    return()=>{clearTimeout(slow);stop();};
   },[]);
-  useEffect(()=>{loadAll();},[loadAll]);
 
   const resetActivity=useCallback(()=>{lastActivity.current=Date.now();},[]);
   useEffect(()=>{
@@ -122,7 +107,7 @@ export default function App(){
   const handleLoginSuccess=(userKey,newPwd)=>{if(newPwd){const upd={...auth,[userKey]:newPwd};setAuth(upd);store.save("fp2:auth",upd);}setCurrentUser(userKey);setLoginTarget(null);lastActivity.current=Date.now();};
   const handleLogout=()=>setCurrentUser(null);
 
-  if(!loaded)return <div style={{...S.page,display:"flex",alignItems:"center",justifyContent:"center",fontSize:18,color:GOLD}}>Loading Family Hub...</div>;
+  if(!loaded)return <div style={{...S.page,display:"flex",flexDirection:"column",gap:16,alignItems:"center",justifyContent:"center",textAlign:"center",padding:20,fontSize:18,color:GOLD}}>{loadFailed?<><div>Can't reach the family data. Check the internet connection.</div><button style={S.btn()} onClick={()=>window.location.reload()}>Try Again</button></>:"Loading Family Hub..."}</div>;
 
   // Derived views of the week-keyed meal plans: this week for every existing
   // screen, next week so Sunday's "tomorrow" crosses the week boundary.
@@ -138,7 +123,7 @@ export default function App(){
     <SaveStatusBadge/>
     <VersionBadge/>
     {loginTarget&&<LoginModal user={loginTarget} auth={auth} onSuccess={pwd=>handleLoginSuccess(loginTarget,pwd)} onClose={()=>setLoginTarget(null)}/>}
-    {!currentUser&&tvMode&&<TVDisplay mealPlan={mealPlan} nextWeekPlan={nextWeekPlan} events={events} shopList={shopList} bills={bills} messages={messages} chores={chores} sharedTodos={appSettings.sharedTodoEnabled?sharedTodos:null} appSettings={appSettings} onExit={exitTv} onLogin={k=>{exitTv();setLoginTarget(k);}} onRefresh={loadAll}/>}
+    {!currentUser&&tvMode&&<TVDisplay mealPlan={mealPlan} nextWeekPlan={nextWeekPlan} events={events} shopList={shopList} bills={bills} messages={messages} chores={chores} sharedTodos={appSettings.sharedTodoEnabled?sharedTodos:null} appSettings={appSettings} onExit={exitTv} onLogin={k=>{exitTv();setLoginTarget(k);}}/>}
     {!currentUser&&!tvMode&&<PublicHomeScreen mealPlan={mealPlan} shopList={shopList} setShopList={setShopList} bills={bills} expenses={expenses} onLogin={handleLogin} appSettings={appSettings} messages={messages} shopSettings={shopSettings} events={events} onTv={enterTv}/>}
     {currentUser==="brad"&&<BradDashboard {...sharedProps} accounts={accounts} setAccounts={setAccounts} debts={debts} setDebts={setDebts} expenses={expenses} setExpenses={setExpenses} goals={goals} setGoals={setGoals} transactions={transactions} setTransactions={setTransactions} pslf={pslf} setPslf={setPslf} scenario={scenario} setScenario={setScenario} auth={auth} setAuth={setAuth} totalAssets={totalAssets} totalDebtAmt={totalDebtAmt} netWorth={netWorth} totalCC={totalCC} combinedLiquid={combinedLiquid} cushion={cushion} dti={dti} mortgageRate={mortgageRate} monthlyMortgage={monthlyMortgage} loanAmt={loanAmt} surplus={surplus} takeHome={takeHome} totalExpenses={totalExpenses} slPayment={slPayment} downNeeded={downNeeded} closing={closing} homePrice={homePrice} onLogout={handleLogout}/>}
     {currentUser==="maryBeth"&&<MaryBethDashboard {...sharedProps} expenses={expenses} debts={debts} onLogout={handleLogout}/>}

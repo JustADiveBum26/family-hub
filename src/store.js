@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase/app";
-import { getFirestore, doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
+import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot } from "firebase/firestore";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCo5EqGCkFd-U5O1JKxtoW5N5AEC2TzONQ",
@@ -82,14 +82,21 @@ const store = {
       scheduleFlush();
     }
   },
+  // Throws when the read fails: answering with the fallback instead would let
+  // the caller save that fallback over real data.
   load: async (k,fb) => {
-    try {
-      const ref = doc(db, "appdata", FAMILY_DOC);
-      const snap = await getDoc(ref);
-      if (snap.exists() && snap.data()[k]) return JSON.parse(snap.data()[k]);
-      return fb;
-    } catch(e) { return fb; }
+    const snap = await getDoc(doc(db, "appdata", FAMILY_DOC));
+    if (snap.exists() && snap.data()[k]) return JSON.parse(snap.data()[k]);
+    return fb;
   },
+  // Live feed of the whole document as raw JSON strings per key. A "missing"
+  // document served from cache only means we're offline, so it's ignored.
+  watch: (onData, onError) => onSnapshot(doc(db, "appdata", FAMILY_DOC), { includeMetadataChanges: true }, snap => {
+    if (!snap.exists() && snap.metadata.fromCache) return;
+    const raw = snap.exists() ? { ...snap.data() } : {};
+    for (const [k, v] of Object.entries(pendingQueue)) raw[k] = JSON.stringify(v);
+    onData(raw);
+  }, onError),
   // Full export for backups: every fp2:* field, JSON-parsed into one object.
   dump: async () => {
     const ref = doc(db, "appdata", FAMILY_DOC);

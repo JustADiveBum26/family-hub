@@ -337,7 +337,7 @@ function SharedTodoTab({items,setItems,setTodos,currentUser,S}){
   const [showDone,setShowDone]=useState(false);
   const list=items||[];
   const mutate=async fn=>{const fresh=await store.load("fp2:sharedTodos",[]);const next=fn(fresh||[]);setItems(next);store.save("fp2:sharedTodos",next);};
-  useEffect(()=>{store.load("fp2:sharedTodos",[]).then(l=>setItems(l||[]));},[]);
+  useEffect(()=>{store.load("fp2:sharedTodos",[]).then(l=>setItems(l||[])).catch(()=>{});},[]);
   const submit=()=>{
     if(!f.text.trim())return;
     const clean={text:f.text.trim(),notes:f.notes.trim(),due:f.due,remind:f.due?f.remind:""};

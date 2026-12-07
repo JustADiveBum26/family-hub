@@ -25,16 +25,14 @@ const tvS={
   alert:c=>({background:c+"18",border:`1px solid ${c}44`,borderRadius:10,padding:"14px 18px",marginBottom:12}),
 };
 
-function TVDisplay({mealPlan,nextWeekPlan,events,shopList,bills,messages,chores,sharedTodos,appSettings,onExit,onLogin,onRefresh}){
+function TVDisplay({mealPlan,nextWeekPlan,events,shopList,bills,messages,chores,sharedTodos,appSettings,onExit,onLogin}){
   const [now,setNow]=useState(new Date());
   // Tap/click any day on the calendar to see its full event details — hover
   // doesn't work here since most TVs have no pointer, and touchscreens have
   // no hover state at all.
   const [selDay,setSelDay]=useState(null);
-  // Kiosk behavior: tick the clock, and re-pull family data every 5 minutes so
-  // the wall screen stays current without anyone touching it.
+  // Kiosk behavior: tick the clock. Family data arrives live from App.
   useEffect(()=>{const id=setInterval(()=>setNow(new Date()),15000);return()=>clearInterval(id);},[]);
-  useEffect(()=>{if(!onRefresh)return;const id=setInterval(()=>{onRefresh();},5*60*1000);return()=>clearInterval(id);},[onRefresh]);
   // Fire TV's built-in browser forces a visible address bar and reports it
   // inconsistently through `100vh` (and doesn't support `100dvh` on older
   // units), so the page renders taller than what's actually visible and the

@@ -8,6 +8,12 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v80 — live sync, and no saving over data that failed to load
+Data used to load once when the page opened, so an old tab could save its
+stale copy over newer entries. The app now listens for changes and updates
+itself. A failed load used to show built-in defaults that could then be saved
+over real data; it now shows a "Try Again" screen instead.
+
 ## v79 — a friendlier, more useful reminder email
 The morning email is now a phone-friendly HTML message (light and dark) with
 a plain-text fallback. Besides what is due, it shows today's and tomorrow's
