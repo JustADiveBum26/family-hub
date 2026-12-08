@@ -1,7 +1,7 @@
 // ── Main App: state, Firestore load, auth/session, routing ───────────────────
 import { useState, useEffect, useRef, useCallback } from "react";
 import { store } from "./store";
-import { D, DAYS, S, GOLD, TIMEOUT_MS, weekKeyOf, weekKeyOffset, normalizeWeek } from "./constants";
+import { D, DAYS, S, GOLD, TIMEOUT_MS, weekKeyOf, weekKeyOffset, normalizeWeek, todayISO } from "./constants";
 import { LoginModal, PublicHomeScreen, SaveStatusBadge, VersionBadge } from "./shared";
 import { BradDashboard, MaryBethDashboard, BradynDashboard, ParkerTab, RyderTab } from "./dashboards";
 import { TVDisplay } from "./tv";
@@ -44,6 +44,10 @@ export default function App(){
 
   const [loadFailed,setLoadFailed]=useState(false);
   const lastRaw=useRef({});
+  const [syncLost,setSyncLost]=useState(false);
+  // Re-renders when the date changes, so a TV left on all week moves to the new meal plan.
+  const [,setToday]=useState(todayISO);
+  useEffect(()=>{const t=setInterval(()=>setToday(todayISO()),60000);return()=>clearInterval(t);},[]);
   useEffect(()=>{
     const apply={
       "fp2:profile":setProfile,"fp2:accounts":setAccounts,"fp2:debts":setDebts,"fp2:expenses":setExpenses,
@@ -61,14 +65,15 @@ export default function App(){
     };
     // The layout tests run with no network and need the app to render anyway.
     if(import.meta.env.MODE==="offline-test"){setLoaded(true);return;}
+    let got=false;
     const slow=setTimeout(()=>setLoadFailed(true),15000);
     const stop=store.watch(raw=>{
       Object.entries(apply).forEach(([k,set])=>{
         if(!raw[k]||raw[k]===lastRaw.current[k])return;
         try{set(JSON.parse(raw[k]));lastRaw.current[k]=raw[k];}catch(e){console.error("Unreadable data for",k,e);}
       });
-      clearTimeout(slow);setLoaded(true);
-    },e=>{console.error("Firebase load error:",e);clearTimeout(slow);setLoadFailed(true);setLoaded(false);});
+      got=true;clearTimeout(slow);setLoaded(true);
+    },e=>{console.error("Firebase load error:",e);clearTimeout(slow);if(got)setSyncLost(true);else setLoadFailed(true);});
     return()=>{clearTimeout(slow);stop();};
   },[]);
 
@@ -100,6 +105,7 @@ export default function App(){
   return(<div style={S.page}>
     <SaveStatusBadge/>
     <VersionBadge/>
+    {syncLost&&<div style={{position:"fixed",left:12,right:12,bottom:36,zIndex:3000,display:"flex",gap:12,alignItems:"center",justifyContent:"center",flexWrap:"wrap",background:"#3a1c14",border:"1px solid #f44336",borderRadius:10,padding:12,color:"#fff",fontSize:14}}><span>Updates from other devices have stopped. Reload before changing anything.</span><button style={S.btn()} onClick={()=>window.location.reload()}>Reload</button></div>}
     {loginTarget&&<LoginModal user={loginTarget} auth={auth} onSuccess={pwd=>handleLoginSuccess(loginTarget,pwd)} onClose={()=>setLoginTarget(null)}/>}
     {!currentUser&&tvMode&&<TVDisplay mealPlan={mealPlan} nextWeekPlan={nextWeekPlan} events={events} shopList={shopList} bills={bills} messages={messages} chores={chores} sharedTodos={appSettings.sharedTodoEnabled?sharedTodos:null} appSettings={appSettings} onExit={exitTv} onLogin={k=>{exitTv();setLoginTarget(k);}}/>}
     {!currentUser&&!tvMode&&<PublicHomeScreen mealPlan={mealPlan} shopList={shopList} setShopList={setShopList} bills={bills} onLogin={handleLogin} appSettings={appSettings} messages={messages} shopSettings={shopSettings} events={events} onTv={enterTv}/>}

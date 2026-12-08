@@ -8,6 +8,13 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v83 — fixes from code review
+A sync error during use now shows a "Reload" warning instead of replacing the
+screen and losing what was being typed. A TV left running now moves to the new
+week's meals. Undoing a bill payment lets the next payment create next month's
+copy again, saving your profile no longer reverts a name changed on another
+device, and a shared to-do that fails to save stays in the form.
+
 ## v82 — bill fixes and quieter public screens
 A deleted copy of a monthly bill no longer comes back, bills due on the
 29th-31st keep that day after short months, and the TV countdown is right

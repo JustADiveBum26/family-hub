@@ -336,13 +336,13 @@ function SharedTodoTab({items,setItems,setTodos,currentUser,S}){
   const [editId,setEditId]=useState(null);
   const [showDone,setShowDone]=useState(false);
   const list=items||[];
-  const mutate=async fn=>{const fresh=await store.load("fp2:sharedTodos",[]);const next=fn(fresh||[]);setItems(next);store.save("fp2:sharedTodos",next);};
+  const mutate=async fn=>{try{const fresh=await store.load("fp2:sharedTodos",[]);const next=fn(fresh||[]);setItems(next);store.save("fp2:sharedTodos",next);return true;}catch(e){console.error("Shared list not saved:",e);return false;}};
   useEffect(()=>{store.load("fp2:sharedTodos",[]).then(l=>setItems(l||[])).catch(()=>{});},[]);
   const submit=()=>{
     if(!f.text.trim())return;
     const clean={text:f.text.trim(),notes:f.notes.trim(),due:f.due,remind:f.due?f.remind:""};
     if(editId){const it=list.find(i=>i.id===editId);mutate(l=>l.map(i=>i.id===editId?{...i,...clean}:i));if(it&&it.linkedUser)syncLinkedPersonal(it.linkedUser,it.linkedId,{text:clean.text,due:clean.due,remind:clean.remind},setTodos);}
-    else mutate(l=>[...l,{id:Date.now(),...clean,done:false,addedBy:currentUser}]);
+    else mutate(l=>[...l,{id:Date.now(),...clean,done:false,addedBy:currentUser}]).then(ok=>{if(!ok)setF(f);});
     setF(blank);setEditId(null);
   };
   const startEdit=i=>{setF({text:i.text,notes:i.notes||"",due:i.due||"",remind:i.remind||""});setEditId(i.id);};
@@ -460,10 +460,11 @@ function RecipeLibraryPanel({mealFavs,setMealFavs,S,onClose}){
 function SettingsTab({profile,setProfile,appSettings,setAppSettings,shopSettings,setShopSettings,payAccounts,setPayAccounts,auth,setAuth,S,currentUser}){
   const [showAdmin,setShowAdmin]=useState(false);
   const [local,setLocal]=useState({...profile});
+  const [opened,setOpened]=useState({...profile});
   const [saved,setSaved]=useState(false);
   const payKey=currentUser==="maryBeth"?"fTakeHome":"myTakeHome";
-  // Only the fields on this form: the other person's take-home may have changed since it opened.
-  const saveProfile=()=>{const u={...profile,myName:local.myName,fianceName:local.fianceName,[payKey]:local[payKey]||0};setProfile(u);store.save("fp2:profile",u);setSaved(true);setTimeout(()=>setSaved(false),2000);};
+  // Only fields edited here: another device may have changed the rest since this form opened.
+  const saveProfile=()=>{const u={...profile};["myName","fianceName",payKey].forEach(k=>{if(local[k]!==opened[k])u[k]=k===payKey?local[k]||0:local[k];});setOpened(local);setProfile(u);store.save("fp2:profile",u);setSaved(true);setTimeout(()=>setSaved(false),2000);};
   const saveSettings=u=>{setAppSettings(u);store.save("fp2:appSettings",u);};
   const toggleAdultChore=key=>{const u={...appSettings,showAdultChores:{...appSettings.showAdultChores,[key]:!appSettings.showAdultChores?.[key]}};saveSettings(u);};
   const saveShopSettings=u=>{setShopSettings(u);store.save("fp2:shopSettings",u);};
@@ -960,7 +961,7 @@ function BillsTab({bills,setBills,billHistory,setBillHistory,billTemplates,setBi
     cancelPay();
   };
   const undoPay=id=>{
-    save(bills.map(b=>b.id===id?{...b,bradPaid:false,bradPaidDate:null,maryBethPaid:false,maryBethPaidDate:null,paidBy:null,paidFromBrad:"",paidFromMB:""}:b));
+    save(bills.map(b=>b.id===id?{...b,rolled:false,bradPaid:false,bradPaidDate:null,maryBethPaid:false,maryBethPaidDate:null,paidBy:null,paidFromBrad:"",paidFromMB:""}:b));
     saveHistory(billHistory.filter(h=>h.billId!==id));
   };
   const del=id=>save(bills.filter(b=>b.id!==id));
@@ -1914,9 +1915,8 @@ function BradynLedger({ledger,setLedger,currentUser,S}){
 // tracks what Bradyn owes Brad for bills, not money that's his to spend.
 // Chore points (from completed one-off chores) can be redeemed into it at
 // POINT_VALUE per point; parents can also credit/debit it directly.
-// fmt() rounds to whole dollars and drops the sign — fine for bills (always
-// positive, whole-dollar), wrong here where redeemed points and spending
-// need cents and a debit needs to actually show as negative.
+// fmt() rounds to whole dollars, which is wrong here: redeemed points and
+// spending need cents.
 const fmtCents=n=>(n<0?"-$":"$")+Math.abs(n).toFixed(2);
 function AllowanceCard({kidKey,kidLabel,kidColor,log,setLog,chores,setChores,S,isParent}){
   const [amt,setAmt]=useState(""),[note,setNote]=useState("");
