@@ -8,6 +8,13 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v91 — bottom navigation bar and slimmer header
+Brad's and Mary Beth's screens now have a bottom bar (Home, Calendar, Meals, Tasks,
+More) instead of 12 sideways tabs. Everything else (To-Do, Board, Bills, Allowance,
+Finance, Settings, Bradyn & Me) is in the More sheet, along with Theme and Sign Out.
+The header is one slim line with the cart button. Badges show on the bar. The layout
+test opens More to reach those tabs.
+
 ## v90 — late bills keep repeating, ask before replacing a meal
 A monthly bill paid up to two months late now still gets its next copy, placed in
 the current month, instead of silently ending the chain. Approving a meal

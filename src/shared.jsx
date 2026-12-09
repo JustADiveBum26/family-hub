@@ -468,14 +468,14 @@ function PersonalHomeScreen({myTodos,onOpenMyTodos,sharedTodos,onOpenTodos,onOpe
   </div>);
 }
 
-function UserHeader({user,onLogout,extra,children,S}){
+function UserHeader({user,onLogout,extra,children,S,slim}){
   const u=USERS.find(x=>x.key===user);
-  return(<div style={{background:"linear-gradient(180deg,#1a1a0f,#0d0d08)",borderBottom:`1px solid ${BORDER}`,padding:"12px 16px",position:"sticky",top:0,zIndex:100}}>
+  return(<div style={{background:"linear-gradient(180deg,#1a1a0f,#0d0d08)",borderBottom:`1px solid ${BORDER}`,padding:slim?"8px 16px":"12px 16px",position:"sticky",top:0,zIndex:100}}>
     <div style={{maxWidth:1400,margin:"0 auto"}}>
-      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8,flexWrap:"wrap",gap:8}}>
-        <div style={{display:"flex",alignItems:"center",gap:10}}><span style={{fontSize:24}}>{u.emoji}</span><div><div style={{fontSize:9,color:"#444",fontFamily:"monospace",letterSpacing:"0.2em"}}>FAMILY HUB</div><div style={{fontSize:15,color:"#e8e0c8"}}>{u.label}</div></div></div>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:slim?0:8,flexWrap:"wrap",gap:8}}>
+        <div style={{display:"flex",alignItems:"center",gap:10}}><span style={{fontSize:24}}>{u.emoji}</span><div>{!slim&&<div style={{fontSize:9,color:"#444",fontFamily:"monospace",letterSpacing:"0.2em"}}>FAMILY HUB</div>}<div style={{fontSize:15,color:"#e8e0c8"}}>{u.label}</div></div></div>
         <WeatherScroll/>
-        <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>{extra}<button onClick={onLogout} style={{...S.btnGhost,fontSize:12}}>Sign Out</button></div>
+        <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>{extra}{onLogout&&<button onClick={onLogout} style={{...S.btnGhost,fontSize:12}}>Sign Out</button>}</div>
       </div>
       {children}
     </div>

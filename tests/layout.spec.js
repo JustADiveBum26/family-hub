@@ -83,9 +83,13 @@ for (const [name, vp, touch] of [["phone", PHONE, true], ["tablet", TABLET, true
         await page.getByRole("button", { name: /Create Password and Sign In/ }).click();
         const tabs = page.locator("button[data-tab]");
         await expect(tabs.first()).toBeVisible();
+        const barIds = await tabs.evaluateAll(els => els.map(e => e.getAttribute("data-tab")));
+        await page.locator("button[data-more]").click();
         const ids = await tabs.evaluateAll(els => els.map(e => e.getAttribute("data-tab")));
+        await page.locator("button[data-more]").click();
         expect(ids.length).toBeGreaterThan(4);
         for (const id of ids) {
+          if (!barIds.includes(id)) await page.locator("button[data-more]").click();
           await page.locator(`button[data-tab="${id}"]`).click();
           await page.waitForTimeout(150);
           await expectNoSidewaysScroll(page);

@@ -228,26 +228,50 @@ function RyderTab({mealPlan,shopRequests,setShopRequests,mealSuggestions,setMeal
 function DashboardShell({userKey,groups,badges,extraHeader,maxWidth=1300,appSettings,setAppSettings,shopList,setShopList,shopSettings,bills,onLogout,tab,setTab,children}){
   const [showShopView,setShowShopView]=useState(false);
   const [userTheme,setUserTheme]=useState(appSettings?.userThemes?.[userKey]||"dark");
+  const [showMore,setShowMore]=useState(false);
+  const [showThemes,setShowThemes]=useState(false);
   const S=makeS(userTheme);
+  const BAR=["home","cal","meals","chores"],all=groups.flatMap(g=>g.tabs);
+  const barTabs=BAR.map(id=>all.find(t=>t.id===id)).filter(Boolean).map(t=>t.id==="meals"?{...t,short:"Meals"}:t);
+  const moreTabs=all.filter(t=>!BAR.includes(t.id));
+  const inMore=moreTabs.some(t=>t.id===tab),moreBadge=moreTabs.reduce((n,t)=>n+(badges?.[t.id]||0),0);
+  const pick=id=>{setTab(id);setShowMore(false);setShowThemes(false);window.scrollTo(0,0);};
+  const barBtn={flex:1,background:"none",border:"none",padding:"8px 0 10px",fontSize:12,cursor:"pointer",fontFamily:"Georgia,serif",position:"relative",WebkitTapHighlightColor:"transparent",minHeight:56};
+  const tile={background:S.T.bg,border:"1px solid",borderRadius:10,padding:"10px 4px",fontSize:12,cursor:"pointer",fontFamily:"Georgia,serif",position:"relative",minHeight:64};
+  const dot={position:"absolute",top:4,right:8,background:"#f44336",color:"#fff",borderRadius:"50%",minWidth:16,height:16,fontSize:10,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"monospace"};
   const saveTheme=key=>{setUserTheme(key);const updated={...appSettings,userThemes:{...appSettings.userThemes,[userKey]:key}};setAppSettings(updated);store.save("fp2:appSettings",updated);};
   return(<div style={S.page}>
     {showShopView&&<ShoppingListView shopList={shopList} setShopList={setShopList} shopSettings={shopSettings} onClose={()=>setShowShopView(false)} canAdd/>}
-    <UserHeader user={userKey} onLogout={onLogout} S={S} extra={<div style={{display:"flex",gap:8,alignItems:"center"}}><button onClick={()=>setShowShopView(true)} style={{...S.btnGhost,fontSize:12,padding:"5px 12px"}}>🛒</button>{extraHeader&&extraHeader(S)}</div>}>
-      <div style={{display:"flex",gap:0,overflowX:"auto",alignItems:"center",marginBottom:4}}>
-        {groups.map((group,gi)=><div key={group.g} style={{display:"flex",alignItems:"center"}}>
-          {gi>0&&<div style={{width:1,height:18,background:S.T.border,margin:"0 6px",flexShrink:0}}/>}
-          <span style={{fontSize:9,color:S.T.sub,fontFamily:"monospace",letterSpacing:"0.15em",padding:"0 4px",flexShrink:0}}>{group.g}</span>
-          {group.tabs.map(t=><button key={t.id} data-tab={t.id} onClick={()=>setTab(t.id)} style={{padding:"10px 12px",cursor:"pointer",fontSize:12,background:"none",border:"none",borderBottom:tab===t.id?`2px solid ${S.T.accent}`:"2px solid transparent",color:tab===t.id?S.T.accent:S.T.sub,fontFamily:"Georgia,serif",whiteSpace:"nowrap",position:"relative",WebkitTapHighlightColor:"transparent"}}>
-            {t.icon} {t.label}
-            {badges?.[t.id]>0&&<span style={{position:"absolute",top:2,right:0,background:"#f44336",color:"#fff",borderRadius:"50%",width:13,height:13,fontSize:8,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"monospace"}}>{badges[t.id]}</span>}
-          </button>)}
-        </div>)}
-      </div>
-      <ThemePicker currentTheme={userTheme} onSelect={saveTheme} S={S}/>
-    </UserHeader>
-    <div style={{maxWidth,margin:"0 auto",padding:"16px 16px"}}>
+    <UserHeader user={userKey} slim S={S} extra={<div style={{display:"flex",gap:8,alignItems:"center"}}><button onClick={()=>setShowShopView(true)} style={{...S.btnGhost,fontSize:14,padding:"6px 12px"}}>🛒</button>{extraHeader&&extraHeader(S)}</div>}/>
+    <div style={{maxWidth,margin:"0 auto",padding:"16px 16px 90px"}}>
       {tab!=="home"&&bills&&<BillsBanner bills={bills} S={S}/>}
       {children(S)}
+    </div>
+    {showMore&&<div onClick={()=>setShowMore(false)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.55)",zIndex:190}}/>}
+    {showMore&&<div style={{position:"fixed",left:0,right:0,bottom:64,zIndex:200,background:S.T.card,borderTop:`2px solid ${S.T.accent}`,borderRadius:"18px 18px 0 0",padding:14,maxHeight:"70vh",overflowY:"auto"}}>
+      <div style={{maxWidth:600,margin:"0 auto"}}>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:8}}>
+          {moreTabs.map(t=><button key={t.id} data-tab={t.id} onClick={()=>pick(t.id)} style={{...tile,borderColor:tab===t.id?S.T.accent:S.T.border,color:tab===t.id?S.T.accent:S.T.text}}>
+            <span style={{fontSize:22,display:"block"}}>{t.icon}</span>{t.label}
+            {badges?.[t.id]>0&&<span style={dot}>{badges[t.id]}</span>}
+          </button>)}
+          <button onClick={()=>setShowThemes(v=>!v)} style={{...tile,borderColor:showThemes?S.T.accent:S.T.border,color:S.T.text}}><span style={{fontSize:22,display:"block"}}>🎨</span>Theme</button>
+          {onLogout&&<button onClick={onLogout} style={{...tile,color:S.T.text}}><span style={{fontSize:22,display:"block"}}>🚪</span>Sign Out</button>}
+        </div>
+        {showThemes&&<div style={{marginTop:12}}><ThemePicker currentTheme={userTheme} onSelect={saveTheme} S={S}/></div>}
+      </div>
+    </div>}
+    <div style={{position:"fixed",left:0,right:0,bottom:0,zIndex:210,background:S.T.card,borderTop:`1px solid ${S.T.border}`,paddingBottom:"env(safe-area-inset-bottom)"}}>
+      <div style={{display:"flex",maxWidth:600,margin:"0 auto"}}>
+        {barTabs.map(t=><button key={t.id} data-tab={t.id} onClick={()=>pick(t.id)} style={{...barBtn,color:tab===t.id&&!showMore?S.T.accent:S.T.sub}}>
+          <span style={{fontSize:20,display:"block"}}>{t.icon}</span>{t.short||t.label}
+          {badges?.[t.id]>0&&<span style={{...dot,right:"22%"}}>{badges[t.id]}</span>}
+        </button>)}
+        <button data-more onClick={()=>setShowMore(v=>!v)} style={{...barBtn,color:showMore||inMore?S.T.accent:S.T.sub}}>
+          <span style={{fontSize:20,display:"block"}}>⋯</span>More
+          {moreBadge>0&&<span style={{...dot,right:"22%"}}>{moreBadge}</span>}
+        </button>
+      </div>
     </div>
   </div>);
 }
