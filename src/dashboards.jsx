@@ -291,16 +291,18 @@ function BradDashboard(props){
 }
 
 // ── MARY BETH DASHBOARD ───────────────────────────────────────────────────────
-function MaryBethDashboard({bills,setBills,billHistory,setBillHistory,billTemplates,setBillTemplates,mealPlan,nextWeekPlan,mealPlans,setMealPlans,mealFavs,setMealFavs,shopStaples,setShopStaples,shopList,setShopList,mealSuggestions,setMealSuggestions,shopRequests,setShopRequests,profile,setProfile,chores,setChores,messages,setMessages,appSettings,setAppSettings,mealDetails,setMealDetails,shopSettings,setShopSettings,payAccounts,setPayAccounts,events,setEvents,todos,setTodos,sharedTodos,setSharedTodos,choreLog,setChoreLog,allowance,setAllowance,onLogout}){
+function MaryBethDashboard({bills,setBills,billHistory,setBillHistory,billTemplates,setBillTemplates,mealPlan,nextWeekPlan,mealPlans,setMealPlans,mealFavs,setMealFavs,shopStaples,setShopStaples,shopList,setShopList,mealSuggestions,setMealSuggestions,shopRequests,setShopRequests,profile,setProfile,chores,setChores,messages,setMessages,appSettings,setAppSettings,mealDetails,setMealDetails,shopSettings,setShopSettings,payAccounts,setPayAccounts,events,setEvents,todos,setTodos,sharedTodos,setSharedTodos,choreLog,setChoreLog,allowance,setAllowance,accounts,setAccounts,debts,setDebts,expenses,setExpenses,goals,setGoals,onLogout}){
   const [tab,setTab]=useState("home");
   const saveTodos=u=>{const updated={...todos,maryBeth:u};setTodos(updated);store.save("fp2:todos",updated);};
   const todoOn=appSettings?.todoEnabled?.maryBeth!==false;
   const sharedTodoOn=!!appSettings?.sharedTodoEnabled;
+  const financeOn=appSettings?.financeForMaryBeth===true;
   const pending=(mealSuggestions||[]).filter(s=>s.status==="pending").length+(shopRequests||[]).filter(r=>r.status==="pending").length;
   const msgPending=(messages||[]).filter(m=>!m.approved).length;
   const GROUPS=[
     {g:"Home",tabs:[{id:"home",label:"Home",icon:"🏠"}]},
     {g:"Family",tabs:[{id:"cal",label:"Calendar",icon:"📅"},{id:"meals",label:"Meals & Food",icon:"🍽"},{id:"chores",label:"Tasks",icon:"✅"},...(todoOn?[{id:"todo",label:"My To-Do",icon:"📝"}]:[]),...(sharedTodoOn?[{id:"stodo",label:"Shared To-Do",icon:"🤝"}]:[]),{id:"board",label:"Board",icon:"📢"},{id:"bills",label:"Bills",icon:"🧾"},{id:"allowance",label:"Allowance",icon:"💰"}]},
+    ...(financeOn?[{g:"Finance",tabs:[{id:"finance",label:"Finance",icon:"◈"}]}]:[]),
     {g:"Settings",tabs:[{id:"settings",label:"Settings",icon:"⚙️"}]},
   ];
   return(
@@ -315,6 +317,7 @@ function MaryBethDashboard({bills,setBills,billHistory,setBillHistory,billTempla
         {tab==="board"&&<MessageBoard messages={messages} setMessages={setMessages} currentUser="maryBeth" S={S}/>}
         {tab==="bills"&&<BillsTab bills={bills} setBills={setBills} billHistory={billHistory} setBillHistory={setBillHistory} billTemplates={billTemplates} setBillTemplates={setBillTemplates} me="maryBeth" appSettings={appSettings} setAppSettings={setAppSettings} profile={profile} payAccounts={payAccounts} S={S}/>}
         {tab==="allowance"&&<AllowanceOverview log={allowance} setLog={setAllowance} chores={chores} setChores={setChores} S={S}/>}
+        {tab==="finance"&&financeOn&&<FinanceHub profile={profile} accounts={accounts} setAccounts={setAccounts} debts={debts} setDebts={setDebts} expenses={expenses} setExpenses={setExpenses} goals={goals} setGoals={setGoals} S={S}/>}
         {tab==="settings"&&<SettingsTab profile={profile} setProfile={setProfile} appSettings={appSettings} setAppSettings={setAppSettings} shopSettings={shopSettings} setShopSettings={setShopSettings} payAccounts={payAccounts} setPayAccounts={setPayAccounts} S={S} currentUser="maryBeth"/>}
       </>)}
     </DashboardShell>

@@ -8,6 +8,12 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v84 — separate Finance switch for Mary Beth
+Brad's Settings has a second switch, off by default, that adds the Finance tab
+to Mary Beth's sign-in whether or not Brad's own is on. Each person's take-home
+field now shows only when their Finance switch is on. There are no per-person
+views yet: with it on, Mary Beth sees all of Finance, including Brad's lines.
+
 ## v83 — fixes from code review
 A sync error during use now shows a "Reload" warning instead of replacing the
 screen and losing what was being typed. A TV left running now moves to the new

@@ -110,7 +110,7 @@ export default function App(){
     {!currentUser&&tvMode&&<TVDisplay mealPlan={mealPlan} nextWeekPlan={nextWeekPlan} events={events} shopList={shopList} bills={bills} messages={messages} chores={chores} sharedTodos={appSettings.sharedTodoEnabled?sharedTodos:null} appSettings={appSettings} onExit={exitTv} onLogin={k=>{exitTv();setLoginTarget(k);}}/>}
     {!currentUser&&!tvMode&&<PublicHomeScreen mealPlan={mealPlan} shopList={shopList} setShopList={setShopList} bills={bills} onLogin={handleLogin} appSettings={appSettings} messages={messages} shopSettings={shopSettings} events={events} onTv={enterTv}/>}
     {currentUser==="brad"&&<BradDashboard {...sharedProps} accounts={accounts} setAccounts={setAccounts} debts={debts} setDebts={setDebts} expenses={expenses} setExpenses={setExpenses} goals={goals} setGoals={setGoals} auth={auth} setAuth={setAuth} onLogout={handleLogout}/>}
-    {currentUser==="maryBeth"&&<MaryBethDashboard {...sharedProps} onLogout={handleLogout}/>}
+    {currentUser==="maryBeth"&&<MaryBethDashboard {...sharedProps} accounts={accounts} setAccounts={setAccounts} debts={debts} setDebts={setDebts} expenses={expenses} setExpenses={setExpenses} goals={goals} setGoals={setGoals} onLogout={handleLogout}/>}
     {currentUser==="bradyn"&&<BradynDashboard {...sharedProps} onLogout={handleLogout}/>}
     {currentUser==="parker"&&<ParkerTab {...sharedProps} onLogout={handleLogout}/>}
     {currentUser==="ryder"&&<RyderTab {...sharedProps} onLogout={handleLogout}/>}

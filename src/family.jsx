@@ -463,6 +463,7 @@ function SettingsTab({profile,setProfile,appSettings,setAppSettings,shopSettings
   const [opened,setOpened]=useState({...profile});
   const [saved,setSaved]=useState(false);
   const payKey=currentUser==="maryBeth"?"fTakeHome":"myTakeHome";
+  const myFinanceOn=currentUser==="maryBeth"?appSettings.financeForMaryBeth===true:appSettings.financeEnabled!==false;
   // Only fields edited here: another device may have changed the rest since this form opened.
   const saveProfile=()=>{const u={...profile};["myName","fianceName",payKey].forEach(k=>{if(local[k]!==opened[k])u[k]=k===payKey?local[k]||0:local[k];});setOpened(local);setProfile(u);store.save("fp2:profile",u);setSaved(true);setTimeout(()=>setSaved(false),2000);};
   const saveSettings=u=>{setAppSettings(u);store.save("fp2:appSettings",u);};
@@ -528,7 +529,7 @@ function SettingsTab({profile,setProfile,appSettings,setAppSettings,shopSettings
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:12,marginBottom:14}}>
         <div><div style={S.label}>Brad's Display Name</div><input style={S.input} value={local.myName} onChange={e=>setLocal({...local,myName:e.target.value})}/></div>
         <div><div style={S.label}>Mary Beth's Display Name</div><input style={S.input} value={local.fianceName} onChange={e=>setLocal({...local,fianceName:e.target.value})}/></div>
-        <div><div style={S.label}>Your Monthly Take-Home</div><input style={S.input} type="number" placeholder="After taxes and deductions" value={local[payKey]||""} onChange={e=>setLocal({...local,[payKey]:+e.target.value})}/></div>
+        {myFinanceOn&&<div><div style={S.label}>Your Monthly Take-Home</div><input style={S.input} type="number" placeholder="After taxes and deductions" value={local[payKey]||""} onChange={e=>setLocal({...local,[payKey]:+e.target.value})}/></div>}
       </div>
       <button style={S.btn()} onClick={saveProfile}>{saved?"✓ Saved!":"Save Profile"}</button>
     </div>}
@@ -635,8 +636,12 @@ function SettingsTab({profile,setProfile,appSettings,setAppSettings,shopSettings
           </div>}
         </div>
         {currentUser==="brad"&&<div style={{...S.row,padding:"10px 0"}}>
-          <div><div style={{fontSize:14,color:S.T.text}}>Finance Suite</div><div style={{fontSize:12,color:S.T.sub}}>Show the Finance tab (overview, accounts, debts, budget, goals)</div></div>
+          <div><div style={{fontSize:14,color:S.T.text}}>Finance Suite</div><div style={{fontSize:12,color:S.T.sub}}>Show your Finance tab (overview, accounts, debts, budget, goals)</div></div>
           <button onClick={()=>saveSettings({...appSettings,financeEnabled:!(appSettings.financeEnabled!==false)})} style={{...S.btn(appSettings.financeEnabled!==false?"#4CAF50":S.T.border),padding:"7px 16px",fontSize:12}}>{appSettings.financeEnabled!==false?"ON":"OFF"}</button>
+        </div>}
+        {currentUser==="brad"&&<div style={{...S.row,padding:"10px 0",borderTop:`1px solid ${S.T.border}`}}>
+          <div><div style={{fontSize:14,color:S.T.text}}>Finance Suite for {profile.fianceName}</div><div style={{fontSize:12,color:S.T.sub}}>Adds the Finance tab and take-home pay to {profile.fianceName}'s sign-in. Everything in Finance is visible there, yours included.</div></div>
+          <button onClick={()=>saveSettings({...appSettings,financeForMaryBeth:!appSettings.financeForMaryBeth})} style={{...S.btn(appSettings.financeForMaryBeth?"#4CAF50":S.T.border),padding:"7px 16px",fontSize:12}}>{appSettings.financeForMaryBeth?"ON":"OFF"}</button>
         </div>}
       </div>
     </div>}
