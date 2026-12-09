@@ -153,7 +153,7 @@ function ShoppingListView({shopList,setShopList,shopSettings,onClose}){
         if(Object.keys(byCat).length)acc[s]=byCat;
         return acc;
       },{})
-    :cats.reduce((acc,c)=>{const ci=unchecked.filter(i=>i.category===c);if(ci.length)acc[c]=ci;return acc;},{});
+    :[...new Set([...cats,...unchecked.map(i=>i.category)])].reduce((acc,c)=>{const ci=unchecked.filter(i=>i.category===c);if(ci.length)acc[c]=ci;return acc;},{});
 
   return(<div style={{position:"fixed",inset:0,background:"#0d0d08",zIndex:4000,display:"flex",flexDirection:"column",overflowY:"auto"}}>
     {/* Header */}

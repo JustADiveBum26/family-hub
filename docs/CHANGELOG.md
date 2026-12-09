@@ -8,6 +8,12 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v86 — meal suggestions, same-name bills, shopping categories
+Adding a kid's "any day" meal suggestion used to mark it done without putting it
+on the plan; it now takes the next open slot, and a day that has passed goes to
+next week. Two monthly bills with the same name but different owners both
+repeat. Shopping items whose category was removed or renamed stay visible.
+
 ## v85 — safer saving, backup and restore
 Restore now says when a write failed instead of always "complete". A change
 that is still waiting to reach the database (usually no signal) shows a warning.

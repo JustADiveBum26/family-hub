@@ -18,7 +18,7 @@ const TIMEOUT_MS=5*60*1000;
 const POINT_VALUE=0.10;
 // Bumped by hand alongside each commit's "vNN: ..." message, so the number
 // shown in the app (VersionBadge in shared.jsx) always matches git history.
-const APP_VERSION="85";
+const APP_VERSION="86";
 
 const THEMES={
   dark:{bg:"#0d0d08",card:"#141410",border:"#2a2a18",text:"#e8e0c8",sub:"#888",accent:GOLD,name:"Dark Gold"},
@@ -181,7 +181,7 @@ const rollForwardRecurring=(list,today=todayISO())=>{
     const nextDue=localISO(new Date(y,m,Math.min(anchorDay,new Date(y,m+1,0).getDate()),12)),nextMonth=nextDue.slice(0,7);
     if(nextMonth<today.slice(0,7))return b;
     const rid=b.recurringId||b.id;
-    if(![...list,...added].some(x=>((x.recurringId||x.id)===rid&&x.dueDate===nextDue)||(name(x)===name(b)&&x.dueDate?.slice(0,7)===nextMonth))){
+    if(![...list,...added].some(x=>((x.recurringId||x.id)===rid&&x.dueDate===nextDue)||(name(x)===name(b)&&x.owner===b.owner&&(!x.recurringId||x.recurringId===rid)&&x.dueDate?.slice(0,7)===nextMonth))){
       let covers="";
       if(b.covers){const [cy,cm]=b.covers.split("-").map(Number);covers=localISO(new Date(cy,cm,1,12)).slice(0,7);}
       added.push({...b,id:Date.now()+Math.random(),recurringId:rid,rolled:false,anchorDay,dueDate:nextDue,covers,bradPaid:false,bradPaidDate:null,maryBethPaid:false,maryBethPaidDate:null,paidBy:null,paidFromBrad:"",paidFromMB:""});

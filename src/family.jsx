@@ -1515,7 +1515,16 @@ function MealsTab({mealPlans,setMealPlans,shopList,setShopList,mealSuggestions,s
       targetDay=DAYS[d.getDay()===0?6:d.getDay()-1];
       targetWk=weekKeyOf(d);
     }
-    if(targetDay){
+    // A day name that has already gone by means next week; with no day at all,
+    // take the first open slot from today on.
+    const ti=DAYS.indexOf(todayName());
+    if(targetDay&&!s.suggestDate&&DAYS.indexOf(targetDay)<ti)targetWk=weekKeyOffset(curWk,1);
+    if(!targetDay){
+      const open=[curWk,weekKeyOffset(curWk,1)].flatMap((w,n)=>DAYS.slice(n?0:ti).map(d=>[w,d])).find(([w,d])=>!normalizeWeek(mealPlans[w])[d][s.mealType]);
+      if(open)[targetWk,targetDay]=open;
+    }
+    if(!targetDay)return;
+    {
       const plan=normalizeWeek(mealPlans[targetWk]);
       saveWeek(targetWk,{...plan,[targetDay]:{...plan[targetDay],[s.mealType]:s.meal}});
       // Carry over any ingredients/recipe the kid attached to their suggestion onto the real grid slot
@@ -1538,7 +1547,7 @@ function MealsTab({mealPlans,setMealPlans,shopList,setShopList,mealSuggestions,s
   const groupedByStore=filterStore==="All"
     ?[...new Set(filteredItems.map(i=>i.store||"No Store"))].reduce((acc,s)=>{const items=filteredItems.filter(i=>(i.store||"No Store")===s);if(items.length>0)acc[s]=items;return acc;},{})
     :{[filterStore]:filteredItems};
-  const groupedUnchecked=Object.fromEntries(Object.entries(groupedByStore).map(([s,items])=>[s,cats.reduce((acc,cat)=>{const ci=items.filter(i=>i.category===cat);if(ci.length>0)acc[cat]=ci;return acc;},{})]));
+  const groupedUnchecked=Object.fromEntries(Object.entries(groupedByStore).map(([s,items])=>[s,[...new Set([...cats,...items.map(i=>i.category)])].reduce((acc,cat)=>{const ci=items.filter(i=>i.category===cat);if(ci.length>0)acc[cat]=ci;return acc;},{})]));
   // Recipe/ingredient details are stored per week. Recipes saved before dated
   // weeks existed used day-only keys — keep using those until a weeked one exists.
   const detailKeyFor=(weekKey,day,mt)=>{const wkKey=weekKey+"__"+day+"__"+mt;if(mealDetails[wkKey])return wkKey;const legacy=day+"__"+mt;return mealDetails[legacy]?legacy:wkKey;};

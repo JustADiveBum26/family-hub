@@ -26,3 +26,8 @@ test("back-filled old months create nothing", () => {
   const list = [paid("2026-09-10")];
   expect(rollForwardRecurring(list, "2026-12-07")).toBe(list);
 });
+
+test("two monthly bills with the same name each get a copy", () => {
+  const out = rollForwardRecurring([paid("2026-12-05", { owner: "brad" }), paid("2026-12-20", { id: 2, owner: "maryBeth" })], "2026-12-07");
+  expect(out.slice(2).map(b => [b.owner, b.dueDate])).toEqual([["brad", "2027-01-05"], ["maryBeth", "2027-01-20"]]);
+});
