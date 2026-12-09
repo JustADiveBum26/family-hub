@@ -1527,6 +1527,8 @@ function MealsTab({mealPlans,setMealPlans,shopList,setShopList,mealSuggestions,s
     if(!targetDay)return;
     {
       const plan=normalizeWeek(mealPlans[targetWk]);
+      const cur=plan[targetDay][s.mealType];
+      if(cur&&cur!==s.meal&&!window.confirm(`${targetDay} ${s.mealType} already has "${cur}". Replace it with "${s.meal}"?`))return;
       saveWeek(targetWk,{...plan,[targetDay]:{...plan[targetDay],[s.mealType]:s.meal}});
       // Carry over any ingredients/recipe the kid attached to their suggestion onto the real grid slot
       const suggKey="sugg_"+s.id;

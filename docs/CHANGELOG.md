@@ -8,6 +8,11 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v90 — late bills keep repeating, ask before replacing a meal
+A monthly bill paid up to two months late now still gets its next copy, placed in
+the current month, instead of silently ending the chain. Approving a meal
+suggestion for a slot that already has a meal asks before replacing it.
+
 ## v89 — add to the shopping list from the cart button
 Parents get an "Add an item" box at the top of the full-screen shopping list
 (the cart button). It stays open for the next item. Kids still send requests.

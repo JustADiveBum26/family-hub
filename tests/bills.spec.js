@@ -31,3 +31,8 @@ test("two monthly bills with the same name each get a copy", () => {
   const out = rollForwardRecurring([paid("2026-12-05", { owner: "brad" }), paid("2026-12-20", { id: 2, owner: "maryBeth" })], "2026-12-07");
   expect(out.slice(2).map(b => [b.owner, b.dueDate])).toEqual([["brad", "2027-01-05"], ["maryBeth", "2027-01-20"]]);
 });
+
+test("a bill paid two months late still repeats, in the current month", () => {
+  const out = rollForwardRecurring([paid("2026-10-10", { covers: "2026-10" })], "2026-12-08");
+  expect(out[1]).toMatchObject({ dueDate: "2026-12-10", covers: "2026-12", bradPaid: false });
+});

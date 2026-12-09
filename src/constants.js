@@ -18,7 +18,7 @@ const TIMEOUT_MS=5*60*1000;
 const POINT_VALUE=0.10;
 // Bumped by hand alongside each commit's "vNN: ..." message, so the number
 // shown in the app (VersionBadge in shared.jsx) always matches git history.
-const APP_VERSION="89";
+const APP_VERSION="90";
 
 const THEMES={
   dark:{bg:"#0d0d08",card:"#141410",border:"#2a2a18",text:"#e8e0c8",sub:"#888",accent:GOLD,name:"Dark Gold"},
@@ -168,9 +168,10 @@ const addMonthToDate=(dateStr)=>{
   return d.toISOString().slice(0,10);
 };
 
-// Next month's copy of each fully paid "repeats monthly" bill. Never creates
-// one for a month already gone (back-filling October as paid shouldn't conjure
-// an unpaid November), and treats a same-named bill in that month as the copy.
+// Next month's copy of each fully paid "repeats monthly" bill. A bill paid up
+// to 2 months late still repeats, landing in the current month; older ones are
+// back-filled history (marking September paid shouldn't conjure an unpaid
+// December). Treats a same-named bill in that month as the copy.
 // `rolled` stops a deleted copy from coming back; `anchorDay` keeps a bill due
 // on the 31st from drifting to the 28th after February.
 const rollForwardRecurring=(list,today=todayISO())=>{
@@ -178,12 +179,13 @@ const rollForwardRecurring=(list,today=todayISO())=>{
   const out=list.map(b=>{
     if(!b.recurring||b.rolled||!b.dueDate||!billPaid(b))return b;
     const [y,m,day]=b.dueDate.split("-").map(Number),anchorDay=b.anchorDay||day;
-    const nextDue=localISO(new Date(y,m,Math.min(anchorDay,new Date(y,m+1,0).getDate()),12)),nextMonth=nextDue.slice(0,7);
-    if(nextMonth<today.slice(0,7))return b;
+    const [ty,tm]=today.split("-").map(Number),behind=(ty-y)*12+tm-m;
+    if(behind>2)return b;
+    const step=Math.max(1,behind),nextDue=localISO(new Date(y,m-1+step,Math.min(anchorDay,new Date(y,m+step,0).getDate()),12)),nextMonth=nextDue.slice(0,7);
     const rid=b.recurringId||b.id;
     if(![...list,...added].some(x=>((x.recurringId||x.id)===rid&&x.dueDate===nextDue)||(name(x)===name(b)&&x.owner===b.owner&&(!x.recurringId||x.recurringId===rid)&&x.dueDate?.slice(0,7)===nextMonth))){
       let covers="";
-      if(b.covers){const [cy,cm]=b.covers.split("-").map(Number);covers=localISO(new Date(cy,cm,1,12)).slice(0,7);}
+      if(b.covers){const [cy,cm]=b.covers.split("-").map(Number);covers=localISO(new Date(cy,cm-1+step,1,12)).slice(0,7);}
       added.push({...b,id:Date.now()+Math.random(),recurringId:rid,rolled:false,anchorDay,dueDate:nextDue,covers,bradPaid:false,bradPaidDate:null,maryBethPaid:false,maryBethPaidDate:null,paidBy:null,paidFromBrad:"",paidFromMB:""});
     }
     changed=true;
