@@ -8,6 +8,10 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v87 — daily backup
+The data is now backed up to the private backups repo every day, not only when
+a new version is deployed, and a failed daily backup shows as a failed run.
+
 ## v86 — meal suggestions, same-name bills, shopping categories
 Adding a kid's "any day" meal suggestion used to mark it done without putting it
 on the plan; it now takes the next open slot, and a day that has passed goes to

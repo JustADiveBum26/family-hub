@@ -19,8 +19,7 @@ async function main() {
   // has to happen once.
   const parsed = await store.dump();
   if (Object.keys(parsed).length === 0) {
-    console.log("No Firestore document found — nothing to back up.");
-    return;
+    throw new Error("No Firestore document found — nothing to back up.");
   }
   mkdirSync(outDir, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
