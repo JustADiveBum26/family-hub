@@ -127,7 +127,7 @@ function Bar({value,max,color=GOLD,height=6}){return <div style={{background:"#1
 
 function PinPad({onSubmit,color="#ff6b35",error}){
   const [pin,setPin]=useState("");
-  const add=d=>{if(pin.length<4){const np=pin+d;setPin(np);if(np.length===4)setTimeout(()=>onSubmit(np),150);}};
+  const add=d=>{if(pin.length<4){const np=pin+d;setPin(np);if(np.length===4)setTimeout(()=>{onSubmit(np);setPin("");},150);}};
   return(<div style={{textAlign:"center"}}><div style={{display:"flex",justifyContent:"center",gap:14,marginBottom:20}}>{[0,1,2,3].map(i=><div key={i} style={{width:18,height:18,borderRadius:"50%",background:pin.length>i?color:"transparent",border:`2px solid ${color}`,transition:"background 0.15s"}}/>)}</div>{error&&<div style={{color:"#f44336",fontSize:12,marginBottom:10}}>{error}</div>}<div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:10,maxWidth:220,margin:"0 auto"}}>{[1,2,3,4,5,6,7,8,9,"",0,"X"].map((n,i)=><button key={i} onClick={()=>typeof n==="number"?add(String(n)):n==="X"?setPin(p=>p.slice(0,-1)):null} style={{padding:"15px",fontSize:22,fontFamily:"Georgia,serif",fontWeight:"bold",background:n===""?"transparent":`${color}22`,border:`2px solid ${n===""?"transparent":color}`,borderRadius:12,color:n===""?"transparent":"#fff",cursor:n===""?"default":"pointer"}}>{n}</button>)}</div></div>);
 }
 
@@ -444,7 +444,7 @@ function PersonalHomeScreen({myTodos,onOpenMyTodos,sharedTodos,onOpenTodos,onOpe
         <div style={{...S.row,marginBottom:8}}><div style={{...S.h2,marginBottom:0,borderBottom:"none",paddingBottom:0}}>🤝 Shared To-Do</div><button style={{...S.btnGhost,fontSize:11}} onClick={onOpenTodos}>Open</button></div>
         {sortOpenTodos(sharedTodos).length===0&&<div style={{fontSize:12,color:S.T.sub}}>All caught up!</div>}
         {sortOpenTodos(sharedTodos).slice(0,6).map(i=><div key={i.id} style={{display:"flex",gap:8,padding:"5px 0",borderBottom:`1px solid ${S.T.border}`,alignItems:"flex-start"}}>
-          <div style={{width:14,height:14,borderRadius:3,border:`2px solid ${S.T.border}`,flexShrink:0,marginTop:2}}/>
+          <div style={{color:S.T.sub,flexShrink:0}}>•</div>
           <div style={{flex:1}}><div style={{fontSize:13,color:S.T.text}}>{i.text}</div>{i.notes&&<div style={{fontSize:11,color:S.T.sub}}>{i.notes}</div>}<DueTag due={i.due} S={S}/></div>
         </div>)}
         {sortOpenTodos(sharedTodos).length>6&&<div style={{fontSize:11,color:S.T.sub,marginTop:6}}>+{sortOpenTodos(sharedTodos).length-6} more</div>}
@@ -452,7 +452,7 @@ function PersonalHomeScreen({myTodos,onOpenMyTodos,sharedTodos,onOpenTodos,onOpe
       {myOneOff.length>0&&<div style={S.card}>
         <div style={S.h2}>My Tasks</div>
         {myOneOff.slice(0,8).map(c=><div key={c.id} style={{display:"flex",gap:8,padding:"5px 0",borderBottom:`1px solid ${S.T.border}`,alignItems:"center"}}>
-          <div style={{width:14,height:14,borderRadius:3,border:`2px solid ${S.T.border}`,flexShrink:0}}/>
+          <div style={{color:S.T.sub,flexShrink:0}}>•</div>
           <div style={{flex:1}}><div style={{fontSize:13,color:S.T.text}}>{c.task}</div>{c.due&&<div style={{fontSize:11,color:S.T.sub}}>Due: {c.due}</div>}</div>
           {appSettings.showPoints&&<span style={{...S.tag(u.color),fontSize:10}}>{c.points||0} pts</span>}
         </div>)}

@@ -8,6 +8,12 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v88 — kids' screens fit a phone, PIN pad and sign-in fixes
+The three kids' headers wrap instead of running off a phone screen. The PIN pad
+clears after a wrong code instead of ignoring every tap. Signing in opens at the
+top of the page. Task lists that only a parent can check off no longer show
+empty checkboxes that do nothing.
+
 ## v87 — daily backup
 The data is now backed up to the private backups repo every day, not only when
 a new version is deployed, and a failed daily backup shows as a failed run.

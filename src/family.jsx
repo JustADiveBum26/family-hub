@@ -203,8 +203,9 @@ function KidChoreView({chores,setChores,choreLog,setChoreLog,userKey,userName,us
     </div>}
     {oneoff.length>0&&<div style={S.card}>
       <div style={S.h2}>My Tasks</div>
+      <div style={{fontSize:12,color:S.T.sub,marginBottom:6}}>Mom or Dad checks these off.</div>
       {oneoff.map(c=><div key={c.id} style={{display:"flex",gap:8,padding:"6px 0",borderBottom:`1px solid ${S.T.border}`,alignItems:"center"}}>
-        <div style={{width:16,height:16,borderRadius:3,border:`2px solid ${S.T.border}`,flexShrink:0}}/>
+        <div style={{color:S.T.sub,flexShrink:0}}>•</div>
         <div style={{flex:1}}><div style={{fontSize:13,color:S.T.text}}>{c.task}</div>{c.due&&<div style={{fontSize:11,color:S.T.sub}}>Due: {c.due}</div>}</div>
         {appSettings.showPoints&&<span style={{fontSize:10,color:userColor}}>{c.points||0} pts</span>}
       </div>)}

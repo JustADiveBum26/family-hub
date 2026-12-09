@@ -77,6 +77,9 @@ export default function App(){
     return()=>{clearTimeout(slow);stop();};
   },[]);
 
+  // The sign-in tiles sit low on the public page; without this the dashboard opens scrolled down.
+  useEffect(()=>{window.scrollTo(0,0);},[currentUser]);
+
   const resetActivity=useCallback(()=>{lastActivity.current=Date.now();},[]);
   useEffect(()=>{
     if(!currentUser)return;
