@@ -99,10 +99,10 @@ function EditFormCard({title,fields,values,onChange,onSave,onCancel,S,columns="r
 function SaveStatusBadge(){
   const [status,setStatus]=useState({state:"idle",pending:0});
   useEffect(()=>store.subscribe(setStatus),[]);
-  if(status.state!=="error"||!status.pending)return null;
+  if((status.state!=="error"&&status.state!=="waiting")||!status.pending)return null;
   return(<div style={{position:"fixed",bottom:10,left:10,zIndex:5000,background:"#3a1a0f",border:"1px solid #f4433677",borderRadius:10,padding:"8px 14px",display:"flex",alignItems:"center",gap:8,boxShadow:"0 4px 16px rgba(0,0,0,0.4)"}}>
     <span style={{fontSize:14}}>⚠</span>
-    <span style={{fontSize:12,color:"#ffb3a3",fontFamily:"Georgia,serif"}}>{status.pending} change{status.pending!==1?"s":""} not saved — retrying...</span>
+    <span style={{fontSize:12,color:"#ffb3a3",fontFamily:"Georgia,serif"}}>{status.pending} change{status.pending!==1?"s":""} not saved yet — {status.state==="waiting"?"check the connection and keep this open":"retrying..."}</span>
   </div>);
 }
 

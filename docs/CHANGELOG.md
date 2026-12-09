@@ -8,6 +8,14 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v85 — safer saving, backup and restore
+Restore now says when a write failed instead of always "complete". A change
+that is still waiting to reach the database (usually no signal) shows a warning.
+Downloaded backups leave out passwords and PINs. A weekly repeating event keeps
+its photo on the first date only, so it can't fill the 1MB database record. A
+screen that crashes shows a Reload button instead of a blank page. The test
+build can no longer write to the real database.
+
 ## v84 — separate Finance switch for Mary Beth
 Brad's Settings has a second switch, off by default, that adds the Finance tab
 to Mary Beth's sign-in whether or not Brad's own is on. Each person's take-home

@@ -480,6 +480,7 @@ function SettingsTab({profile,setProfile,appSettings,setAppSettings,shopSettings
     setBackupBusy(true);
     try{
       const data=await store.dump();
+      delete data["fp2:auth"];
       const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
       const a=document.createElement("a");
       a.href=URL.createObjectURL(blob);
@@ -516,7 +517,9 @@ function SettingsTab({profile,setProfile,appSettings,setAppSettings,shopSettings
     if(!restorePreview)return;
     setRestoreBusy(true);
     try{
-      for(const k of restorePreview.keys)await store.save(k,restorePreview.data[k]);
+      let failed=0;
+      for(const k of restorePreview.keys)if(!await store.save(k,restorePreview.data[k]))failed++;
+      if(failed)throw new Error(failed+" not saved");
       setRestoreDone(true);
       setRestorePreview(null);
       setRestoreConfirm(false);

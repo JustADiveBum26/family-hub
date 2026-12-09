@@ -518,7 +518,7 @@ function CalendarTab({events,setEvents,currentUser,canEdit,S}){
       const seriesId=Date.now();
       let d=parseKey(f.date),end=f.endDate?parseKey(f.endDate):null,i=0;
       while(dateKey(d)<=f.repeatUntil&&i<52){
-        added.push({...base,id:seriesId+i,seriesId,date:dateKey(d),endDate:end?dateKey(end):""});
+        added.push({...base,photo:i?"":base.photo,id:seriesId+i,seriesId,date:dateKey(d),endDate:end?dateKey(end):""});
         d=new Date(d.getTime()+7*864e5);if(end)end=new Date(end.getTime()+7*864e5);i++;
       }
     }else{

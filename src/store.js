@@ -29,6 +29,8 @@ const notify = (status) => listeners.forEach(fn => fn(status));
 const pendingCount = () => Object.keys(pendingQueue).length;
 
 const rawSave = async (k, v) => {
+  // The layout-test build must never write to the real database.
+  if (import.meta.env?.MODE === "offline-test") return true;
   try {
     const ref = doc(db, "appdata", FAMILY_DOC);
     try {
@@ -45,6 +47,7 @@ const rawSave = async (k, v) => {
   } catch(e) { console.error("Firebase save error:", e); return false; }
 };
 
+let slowWrites = 0;
 let flushTimer = null;
 const scheduleFlush = () => {
   if (flushTimer) return;
@@ -71,16 +74,23 @@ if (pendingCount() > 0) scheduleFlush();
 const store = {
   // Lets UI show a small "couldn't save" indicator instead of failing silently.
   subscribe: (fn) => { listeners.push(fn); return () => { listeners = listeners.filter(f => f !== fn); }; },
+  // Offline, a Firestore write neither succeeds nor fails, it just waits, and is
+  // lost if the app closes first. So a slow write is reported while it waits.
   save: async (k, v) => {
+    let slow = false;
+    const timer = setTimeout(() => { slow = true; slowWrites++; notify({ state: "waiting", pending: slowWrites }); }, 8000);
     const ok = await rawSave(k, v);
+    clearTimeout(timer);
+    if (slow) slowWrites--;
     if (ok) {
       delete pendingQueue[k]; persistQueue();
-      notify({ state: "saved", pending: pendingCount() });
+      notify(slowWrites ? { state: "waiting", pending: slowWrites } : { state: "saved", pending: pendingCount() });
     } else {
       pendingQueue[k] = v; persistQueue();
       notify({ state: "error", pending: pendingCount() });
       scheduleFlush();
     }
+    return ok;
   },
   // Throws when the read fails: answering with the fallback instead would let
   // the caller save that fallback over real data.
