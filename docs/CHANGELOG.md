@@ -8,6 +8,10 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v89 — add to the shopping list from the cart button
+Parents get an "Add an item" box at the top of the full-screen shopping list
+(the cart button). It stays open for the next item. Kids still send requests.
+
 ## v88 — kids' screens fit a phone, PIN pad and sign-in fixes
 The three kids' headers wrap instead of running off a phone screen. The PIN pad
 clears after a wrong code instead of ignoring every tap. Signing in opens at the

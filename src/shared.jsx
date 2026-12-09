@@ -132,11 +132,13 @@ function PinPad({onSubmit,color="#ff6b35",error}){
 }
 
 // ── FULL-SCREEN SHOPPING LIST VIEW ───────────────────────────────────────────
-function ShoppingListView({shopList,setShopList,shopSettings,onClose}){
+function ShoppingListView({shopList,setShopList,shopSettings,onClose,canAdd}){
   const [sortMode,setSortMode]=useState("store"); // "store" or "category"
+  const [name,setName]=useState("");
   const saveShop=u=>{setShopList(u);store.save("fp2:shopList",u);};
   const toggle=id=>saveShop(shopList.map(i=>i.id===id?{...i,checked:!i.checked}:i));
   const clearDone=()=>saveShop(shopList.filter(i=>!i.checked));
+  const add=e=>{e.preventDefault();if(!name.trim())return;saveShop([...shopList,{id:Date.now(),name:name.trim(),qty:"1",category:"Grocery",store:"",notes:"",price:0,addedBy:"Parents",checked:false}]);setName("");};
   const cats=shopSettings?.categories||SHOP_CATS;
   const stores=shopSettings?.stores||SHOP_STORES;
   const unchecked=shopList.filter(i=>!i.checked);
@@ -164,6 +166,11 @@ function ShoppingListView({shopList,setShopList,shopSettings,onClose}){
         <button onClick={onClose} style={{background:"transparent",border:"1px solid #2a2a18",borderRadius:8,padding:"8px 14px",color:"#888",fontFamily:"Georgia,serif",fontSize:14,cursor:"pointer"}}>✕ Close</button>
       </div>
     </div>
+
+    {canAdd&&<form onSubmit={add} style={{display:"flex",gap:8,padding:"12px 18px 0"}}>
+      <input value={name} onChange={e=>setName(e.target.value)} placeholder="Add an item" aria-label="Add an item" enterKeyHint="done" style={{flex:1,minWidth:0,background:"#1a1a0f",border:"1px solid #2a2a18",borderRadius:10,padding:"12px 14px",color:"#e8e0c8",fontSize:16,fontFamily:"Georgia,serif"}}/>
+      <button type="submit" style={{background:GOLD,border:"none",borderRadius:10,padding:"0 22px",color:"#0d0d08",fontSize:16,fontWeight:"bold",fontFamily:"Georgia,serif",cursor:"pointer"}}>Add</button>
+    </form>}
 
     {/* Sort toggle */}
     <div style={{padding:"12px 18px 6px",display:"flex",gap:8,alignItems:"center"}}>

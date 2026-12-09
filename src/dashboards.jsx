@@ -231,7 +231,7 @@ function DashboardShell({userKey,groups,badges,extraHeader,maxWidth=1300,appSett
   const S=makeS(userTheme);
   const saveTheme=key=>{setUserTheme(key);const updated={...appSettings,userThemes:{...appSettings.userThemes,[userKey]:key}};setAppSettings(updated);store.save("fp2:appSettings",updated);};
   return(<div style={S.page}>
-    {showShopView&&<ShoppingListView shopList={shopList} setShopList={setShopList} shopSettings={shopSettings} onClose={()=>setShowShopView(false)}/>}
+    {showShopView&&<ShoppingListView shopList={shopList} setShopList={setShopList} shopSettings={shopSettings} onClose={()=>setShowShopView(false)} canAdd/>}
     <UserHeader user={userKey} onLogout={onLogout} S={S} extra={<div style={{display:"flex",gap:8,alignItems:"center"}}><button onClick={()=>setShowShopView(true)} style={{...S.btnGhost,fontSize:12,padding:"5px 12px"}}>🛒</button>{extraHeader&&extraHeader(S)}</div>}>
       <div style={{display:"flex",gap:0,overflowX:"auto",alignItems:"center",marginBottom:4}}>
         {groups.map((group,gi)=><div key={group.g} style={{display:"flex",alignItems:"center"}}>
