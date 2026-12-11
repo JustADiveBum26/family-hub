@@ -83,14 +83,25 @@ for (const [name, vp, touch] of [["phone", PHONE, true], ["tablet", TABLET, true
         await page.getByRole("button", { name: /Create Password and Sign In/ }).click();
         const tabs = page.locator("button[data-tab]");
         await expect(tabs.first()).toBeVisible();
-        const barIds = await tabs.evaluateAll(els => els.map(e => e.getAttribute("data-tab")));
-        await page.locator("button[data-more]").click();
-        const ids = await tabs.evaluateAll(els => els.map(e => e.getAttribute("data-tab")));
-        await page.locator("button[data-more]").click();
+        const collect = () => tabs.evaluateAll(els => els.map(e => e.getAttribute("data-tab")));
+        const seen = new Set(await collect());
+        for (const sel of ["button[data-group]", "button[data-more]"]) {
+          if (await page.locator(sel).count()) {
+            await page.locator(sel).click();
+            (await collect()).forEach(i => seen.add(i));
+            await page.locator(sel).click();
+          }
+        }
+        const ids = [...seen];
         expect(ids.length).toBeGreaterThan(4);
         for (const id of ids) {
-          if (!barIds.includes(id)) await page.locator("button[data-more]").click();
-          await page.locator(`button[data-tab="${id}"]`).click();
+          const t = page.locator(`button[data-tab="${id}"]`);
+          if (!(await t.count())) for (const sel of ["button[data-group]", "button[data-more]"]) {
+            await page.locator(sel).click();
+            if (await t.count()) break;
+            await page.locator(sel).click();
+          }
+          await t.click();
           await page.waitForTimeout(150);
           await expectNoSidewaysScroll(page);
           await shot(page, `${name}-${who.replace(" ", "").toLowerCase()}-${id}`);

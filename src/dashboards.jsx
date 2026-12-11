@@ -1,5 +1,5 @@
 // ── Per-user dashboards ────────────────────────────────────────────────────────
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { store } from "./store";
 import { DAYS, MEAL_TYPES, SHOP_CATS, SHOP_STORES, makeS, makeKidS } from "./constants";
 import { ShoppingListView, UserHeader, ThemePicker, PersonalHomeScreen, BillsBanner, WeatherScroll } from "./shared";
@@ -228,14 +228,22 @@ function RyderTab({mealPlan,shopRequests,setShopRequests,mealSuggestions,setMeal
 function DashboardShell({userKey,groups,badges,extraHeader,maxWidth=1300,appSettings,setAppSettings,shopList,setShopList,shopSettings,bills,onLogout,tab,setTab,children}){
   const [showShopView,setShowShopView]=useState(false);
   const [userTheme,setUserTheme]=useState(appSettings?.userThemes?.[userKey]||"dark");
-  const [showMore,setShowMore]=useState(false);
+  const [menu,setMenu]=useState(null);
+  const [wide,setWide]=useState(()=>window.innerWidth>=900);
+  useEffect(()=>{const f=()=>setWide(window.innerWidth>=900);window.addEventListener("resize",f);return()=>window.removeEventListener("resize",f);},[]);
   const [showThemes,setShowThemes]=useState(false);
   const S=makeS(userTheme);
-  const BAR=["home","cal","meals","chores"],all=groups.flatMap(g=>g.tabs);
-  const barTabs=BAR.map(id=>all.find(t=>t.id===id)).filter(Boolean).map(t=>t.id==="meals"?{...t,short:"Meals"}:t);
-  const moreTabs=all.filter(t=>!BAR.includes(t.id));
-  const inMore=moreTabs.some(t=>t.id===tab),moreBadge=moreTabs.reduce((n,t)=>n+(badges?.[t.id]||0),0);
-  const pick=id=>{setTab(id);setShowMore(false);setShowThemes(false);window.scrollTo(0,0);};
+  const FIXED=["home","cal","meals"],TASKS=["chores","todo","stodo"],all=groups.flatMap(g=>g.tabs);
+  const fixedTabs=FIXED.map(id=>all.find(t=>t.id===id)).filter(Boolean).map(t=>t.id==="meals"?{...t,short:"Meals"}:t);
+  const taskTabs=all.filter(t=>TASKS.includes(t.id));
+  const rest=all.filter(t=>!FIXED.includes(t.id)&&!TASKS.includes(t.id));
+  const barTabs=fixedTabs,moreTabs=wide?[]:rest;
+  const sum=ts=>ts.reduce((n,t)=>n+(badges?.[t.id]||0),0);
+  const inMore=moreTabs.some(t=>t.id===tab),moreBadge=sum(moreTabs),inTasks=TASKS.includes(tab);
+  const sheetTabs=menu==="tasks"?taskTabs:moreTabs;
+  const pick=id=>{setTab(id);setMenu(null);setShowThemes(false);window.scrollTo(0,0);};
+  const toggle=m=>{setMenu(v=>v===m?null:m);setShowThemes(false);};
+  const tasksClick=()=>taskTabs.length>1?toggle("tasks"):pick("chores");
   const barBtn={flex:1,background:"none",border:"none",padding:"8px 0 10px",fontSize:12,cursor:"pointer",fontFamily:"Georgia,serif",position:"relative",WebkitTapHighlightColor:"transparent",minHeight:56};
   const tile={background:S.T.bg,border:"1px solid",borderRadius:10,padding:"10px 4px",fontSize:12,cursor:"pointer",fontFamily:"Georgia,serif",position:"relative",minHeight:64};
   const dot={position:"absolute",top:4,right:8,background:"#f44336",color:"#fff",borderRadius:"50%",minWidth:16,height:16,fontSize:10,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"monospace"};
@@ -247,28 +255,35 @@ function DashboardShell({userKey,groups,badges,extraHeader,maxWidth=1300,appSett
       {tab!=="home"&&bills&&<BillsBanner bills={bills} S={S}/>}
       {children(S)}
     </div>
-    {showMore&&<div onClick={()=>setShowMore(false)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.55)",zIndex:190}}/>}
-    {showMore&&<div style={{position:"fixed",left:0,right:0,bottom:64,zIndex:200,background:S.T.card,borderTop:`2px solid ${S.T.accent}`,borderRadius:"18px 18px 0 0",padding:14,maxHeight:"70vh",overflowY:"auto"}}>
+    {menu&&<div onClick={()=>setMenu(null)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.55)",zIndex:190}}/>}
+    {menu&&<div style={{position:"fixed",left:0,right:0,bottom:64,zIndex:200,background:S.T.card,borderTop:`2px solid ${S.T.accent}`,borderRadius:"18px 18px 0 0",padding:14,maxHeight:"70vh",overflowY:"auto"}}>
       <div style={{maxWidth:600,margin:"0 auto"}}>
         <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:8}}>
-          {moreTabs.map(t=><button key={t.id} data-tab={t.id} onClick={()=>pick(t.id)} style={{...tile,borderColor:tab===t.id?S.T.accent:S.T.border,color:tab===t.id?S.T.accent:S.T.text}}>
+          {sheetTabs.map(t=><button key={t.id} data-tab={t.id} onClick={()=>pick(t.id)} style={{...tile,borderColor:tab===t.id?S.T.accent:S.T.border,color:tab===t.id?S.T.accent:S.T.text}}>
             <span style={{fontSize:22,display:"block"}}>{t.icon}</span>{t.label}
             {badges?.[t.id]>0&&<span style={dot}>{badges[t.id]}</span>}
           </button>)}
-          <button onClick={()=>setShowThemes(v=>!v)} style={{...tile,borderColor:showThemes?S.T.accent:S.T.border,color:S.T.text}}><span style={{fontSize:22,display:"block"}}>🎨</span>Theme</button>
-          {onLogout&&<button onClick={onLogout} style={{...tile,color:S.T.text}}><span style={{fontSize:22,display:"block"}}>🚪</span>Sign Out</button>}
+          {menu==="more"&&<button onClick={()=>setShowThemes(v=>!v)} style={{...tile,borderColor:showThemes?S.T.accent:S.T.border,color:S.T.text}}><span style={{fontSize:22,display:"block"}}>🎨</span>Theme</button>}
+          {menu==="more"&&onLogout&&<button onClick={onLogout} style={{...tile,color:S.T.text}}><span style={{fontSize:22,display:"block"}}>🚪</span>Sign Out</button>}
         </div>
-        {showThemes&&<div style={{marginTop:12}}><ThemePicker currentTheme={userTheme} onSelect={saveTheme} S={S}/></div>}
+        {menu==="more"&&showThemes&&<div style={{marginTop:12}}><ThemePicker currentTheme={userTheme} onSelect={saveTheme} S={S}/></div>}
       </div>
     </div>}
     <div style={{position:"fixed",left:0,right:0,bottom:0,zIndex:210,background:S.T.card,borderTop:`1px solid ${S.T.border}`,paddingBottom:"env(safe-area-inset-bottom)"}}>
-      <div style={{display:"flex",maxWidth:600,margin:"0 auto"}}>
-        {barTabs.map(t=><button key={t.id} data-tab={t.id} onClick={()=>pick(t.id)} style={{...barBtn,color:tab===t.id&&!showMore?S.T.accent:S.T.sub}}>
+      <div style={{display:"flex",maxWidth:wide?1100:600,margin:"0 auto"}}>
+        {barTabs.map(t=><button key={t.id} data-tab={t.id} onClick={()=>pick(t.id)} style={{...barBtn,color:tab===t.id&&!menu?S.T.accent:S.T.sub}}>
           <span style={{fontSize:20,display:"block"}}>{t.icon}</span>{t.short||t.label}
           {badges?.[t.id]>0&&<span style={{...dot,right:"22%"}}>{badges[t.id]}</span>}
         </button>)}
-        <button data-more onClick={()=>setShowMore(v=>!v)} style={{...barBtn,color:showMore||inMore?S.T.accent:S.T.sub}}>
-          <span style={{fontSize:20,display:"block"}}>⋯</span>More
+        {taskTabs.length>0&&<button data-group="tasks" onClick={tasksClick} style={{...barBtn,color:menu==="tasks"||inTasks?S.T.accent:S.T.sub}}>
+          <span style={{fontSize:20,display:"block"}}>✅</span>Tasks{taskTabs.length>1?" ▾":""}
+        </button>}
+        {wide&&rest.map(t=><button key={t.id} data-tab={t.id} onClick={()=>pick(t.id)} style={{...barBtn,color:tab===t.id&&!menu?S.T.accent:S.T.sub}}>
+          <span style={{fontSize:20,display:"block"}}>{t.icon}</span>{t.short||t.label}
+          {badges?.[t.id]>0&&<span style={{...dot,right:"22%"}}>{badges[t.id]}</span>}
+        </button>)}
+        <button data-more onClick={()=>toggle("more")} style={{...barBtn,color:menu==="more"||inMore?S.T.accent:S.T.sub}}>
+          <span style={{fontSize:20,display:"block"}}>{wide?"🎨":"⋯"}</span>{wide?"Theme / Out":"More"}
           {moreBadge>0&&<span style={{...dot,right:"22%"}}>{moreBadge}</span>}
         </button>
       </div>

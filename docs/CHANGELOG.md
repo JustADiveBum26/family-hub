@@ -8,6 +8,12 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v93 — expanded bottom bar on computers, Tasks menu
+On screens 900px+ wide the bottom bar shows every tab (Bills, Board, Allowance,
+Finance, Settings, ...) with no More sheet; Theme and Sign Out sit in a small last
+button. Phones keep More. Tasks, My To-Do and Shared To-Do are now one "Tasks" button
+that opens a small menu to pick which one.
+
 ## v92 — Home & Yard display for the garage TV
 A new kiosk page at `#upkeep` (also a "Home & Yard Display" button on the
 signed-out home screen) for the garage TV, showing only house and yard upkeep.
