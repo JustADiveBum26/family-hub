@@ -8,6 +8,23 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v97 — Home & Yard: edit jobs, review mode, history, Home info edits
+- **Edit any job:** "✏️ Edit" in a job's details. Turn it off, change how often,
+  which months, the start day, or add a note. "↺ Back to the original" undoes it.
+  Changes to built-in jobs are stored as `edits` on top of the defaults.
+- **📋 Review jobs:** walks every job (built-in, lawn steps, added ones) one at a
+  time: Keep it, Change it, Turn it off, Skip. Tracks how many are reviewed.
+- **History:** a job's details list the dates it was done (newest 5), each with ✕
+  to remove a wrong one, plus a date box to add a missed one. Past done dates
+  show as ✓ on the calendar.
+- **Home info:** "✏️ Edit info" to change, add or remove lines.
+- **Snooze to a date:** "📅 Pick a date" next to "⏰ Next week".
+- **Weekend mowing:** Sunday no longer shows as late after a missed Saturday, and
+  the next one lands on the coming Saturday.
+- **Look back:** the month calendar's ◀ now goes back two months, with done jobs shown.
+- Jobs that run in two stretches (like Mar–Apr and Sep–Oct) show in each one;
+  repeating jobs show their months ("Every week, Apr to Oct").
+
 ## v96 — notes: Home & Yard in CLAUDE.md
 Added `src/upkeep.jsx` to the file map (job fields, the `fp2:upkeep` data shape,
 what stays out of the public repo) and the offline-test preview build. No app

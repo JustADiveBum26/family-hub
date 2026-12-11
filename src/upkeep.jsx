@@ -151,8 +151,9 @@ function jobState(job,done,now){
   // A one-time job (on = its date) shows in its own month, or until it's done if that month has passed.
   if(job.on){const cur=localISO(now).slice(0,7),mo=job.on.slice(0,7);if(last)return last.slice(0,7)===cur?"done":null;return mo===cur?"due":mo<cur?"late":null;}
   if(job.every){if(!last)return"due";return(now-atNoon(last))/DAY>=job.every-0.5?"due":"done";}
-  if(last&&atNoon(last)>=windowStart(job.months,now))return"done";
-  return windowEndMonth(job.months,now)===now.getMonth()+1&&job.months.length>1?"late":"due";
+  const ws=windowStart(job.months,now);
+  if(last&&atNoon(last)>=ws)return"done";
+  return windowEndMonth(job.months,now)===now.getMonth()+1&&ws.getMonth()!==now.getMonth()?"late":"due";
 }
 // Quick how-to for each job, shown when it's opened on the TV.
 const HOW={
@@ -247,23 +248,31 @@ function plannedDate(y,m,d){
   return x;
 }
 // Everything that lands on a day of one month: iso date -> [{k,id,label,c,st}].
+// True when month m starts a run of the job's months (so Mar-May plans in March, and Mar + Sep plans twice).
+const ordinal=n=>n+(n%10===1&&n!==11?"st":n%10===2&&n!==12?"nd":n%10===3&&n!==13?"rd":"th");
+// "Mar to May, Sep" — each run of months, with Oct-Dec-Jan-Feb kept together across the new year.
+const monthsLabel=months=>{const runs=[];ALL.filter(m=>runStart(months,m)).forEach(m=>{let e=m;while(months.includes(e===12?1:e+1)&&(e===12?1:e+1)!==m)e=e===12?1:e+1;runs.push(e===m?MONTHS[m-1]:`${MONTHS[m-1]} to ${MONTHS[e-1]}`);});return runs.join(", ")||"Any time of year";};
+const runStart=(months,m)=>months.includes(m)&&!months.includes(m===1?12:m-1);
 function monthEvents(y,m,done,lawn,now,snooze={},jobs=UPKEEP_JOBS){
   const ev={},put=(d,e)=>{const k=localISO(d);(ev[k]=ev[k]||[]).push(e);};
   const first=new Date(y,m-1,1,12),last=new Date(y,m,0,12),today=atNoon(localISO(now));
   const inView=d=>d>=first&&d<=last;
   jobs.forEach(j=>{
     const c=j.a==="y"?YARD:HOUSE,lastOn=done[j.id]?.on,sn=snooze[j.id]&&atNoon(snooze[j.id]),base={id:j.id,icon:ICON[j.id]||j.icon,label:j.s,c};
-    if(lastOn&&inView(atNoon(lastOn)))put(atNoon(lastOn),{...base,k:j.id+"d",st:"done"});
+    (done[j.id]?.all||(lastOn?[lastOn]:[])).forEach(o=>{if(inView(atNoon(o)))put(atNoon(o),{...base,k:j.id+"d"+o,st:"done"});});
     if(j.on){if(!lastOn){const d=atNoon(j.on),t=d<today?today:d;if(inView(t))put(t,{...base,k:j.id,st:d<today?"late":"due"});}return;}
     if(j.every){
       let d=lastOn?addDays(atNoon(lastOn),j.every):today;
-      if(d<today){const t=sn&&sn>today?sn:today;if(j.months.includes(t.getMonth()+1)&&inView(t))put(t,{...base,k:j.id,st:t>today?"due":"late"});d=addDays(t,j.every);}
+      // Weekend jobs: Saturday or Sunday both count, so Sunday isn't late. After a catch-up day, the next one is the coming Saturday.
+      const wk=j.sat?addDays(d,(6-d.getDay()+7)%7):d;
+      if(j.sat&&wk<today&&addDays(wk,1)>=today&&!(sn&&sn>today)){if(j.months.includes(today.getMonth()+1)&&inView(today))put(today,{...base,k:j.id,st:"due"});d=addDays(today,j.every-6);}
+      else if(wk<today){const t=sn&&sn>today?sn:today;if(j.months.includes(t.getMonth()+1)&&inView(t))put(t,{...base,k:j.id,st:t>today?"due":"late"});d=addDays(t,j.sat?Math.max(1,j.every-6):j.every);}
       else if(sn&&sn>d)d=sn;
       // Weekend yard work (sat) lands on the Saturday on or after its due day.
       for(let i=0;i<400&&d<=last;i++,d=addDays(d,j.every)){const p=j.sat?addDays(d,(6-d.getDay()+7)%7):d;if(inView(p)&&j.months.includes(p.getMonth()+1)&&localISO(p)!==lastOn)put(p,{...base,k:j.id+i,st:"due"});}
       return;
     }
-    if(j.months.length===12||j.months[0]!==m)return;
+    if(j.months.length===12||!runStart(j.months,m))return;
     let d=plannedDate(y,m,j.d);const ok=lastOn&&atNoon(lastOn)>=new Date(y,m-1,1);
     if(sn&&sn>d)d=sn;
     if(!ok&&inView(d))put(d,{...base,k:j.id,st:d<today?"late":"due"});
@@ -294,7 +303,7 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
   const [now,setNow]=useState(new Date());
   const [wx,setWx]=useState(null);
   const [open,setOpen]=useState(null); // {kind:"job"|"month"|"day"|"lawn"|"info"|"add",...}; back = the popup to return to
-  const [form,setForm]=useState(null),[confirmDel,setConfirmDel]=useState(null),[log,setLog]=useState(null);
+  const [form,setForm]=useState(null),[confirmDel,setConfirmDel]=useState(null),[log,setLog]=useState(null),[edit,setEdit]=useState(null),[infoEdit,setInfoEdit]=useState(null),[pickSnooze,setPickSnooze]=useState(null),[addDate,setAddDate]=useState("");
   const [size,setSize]=useState(()=>({w:window.innerWidth,h:window.innerHeight}));
   const rootRef=useRef(null),panelRef=useRef(null),pushed=useRef(false),lastFocus=useRef(null);
   useEffect(()=>{const id=setInterval(()=>setNow(new Date()),30000);return()=>clearInterval(id);},[]);
@@ -310,10 +319,10 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
   const goBack=()=>{setConfirmDel(null);if(open?.back)setOpen(open.back);else close();};
   useEffect(()=>{const pop=()=>{pushed.current=false;setOpen(null);};window.addEventListener("popstate",pop);return()=>window.removeEventListener("popstate",pop);},[]);
   useEffect(()=>{
-    if(open){const b=panelRef.current?.querySelector("[data-first]")||panelRef.current?.querySelector("button");b&&b.focus();if(open.kind==="add"||open.kind==="log")return;const id=setTimeout(close,3*60*1000);return()=>clearTimeout(id);}
+    if(open){const b=panelRef.current?.querySelector("[data-first]")||panelRef.current?.querySelector("button");b&&b.focus();if(["add","log","edit","review"].includes(open.kind)||infoEdit)return;const id=setTimeout(close,3*60*1000);return()=>clearTimeout(id);}
     const back=lastFocus.current;if(back&&document.contains(back))back.focus();
     else if(!rootRef.current?.contains(document.activeElement))rootRef.current?.querySelector("[data-open]")?.focus();
-  },[open?.kind,open?.id,open?.off,open?.iso]);
+  },[open?.kind,open?.id,open?.off,open?.iso,open?.i,!!infoEdit]);
   useEffect(()=>{
     const key=e=>{
       // Typing in a box: Backspace deletes and left/right move the cursor, not the page.
@@ -327,19 +336,31 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
   // Laid out for 1280×720 and scaled, so a 1080p or 4K TV gets bigger type, not more empty space.
   const k=Math.max(0.75,Math.min(size.w/1280,size.h/720));
   const f=n=>Math.round(n*k);
-  const done={...Object.fromEntries(Object.entries(SEED_DONE).map(([id,on])=>[id,{on}])),...(upkeep.done||{})};
+  // Every date a job was done, newest first (done keeps the newest, hist up to 12).
+  const hist=upkeep.hist||{};
+  const baseDone={...Object.fromEntries(Object.entries(SEED_DONE).map(([id,on])=>[id,{on}])),...(upkeep.done||{})};
+  const datesOf=id=>[...new Set([...(hist[id]||[]),...(baseDone[id]?.on?[baseDone[id].on]:[])])].sort().reverse();
+  const done=Object.fromEntries(Object.entries(baseDone).map(([id,v])=>[id,{...v,all:v.on?datesOf(id):[]}]));
   const snooze=upkeep.snooze||{};
   const today=localISO(now);
   const commit=u=>{setUpkeep(u);save(u);};
-  const toggle=id=>{
-    const cur=done[id];
-    const next=cur?.on===today?{...upkeep.done,[id]:{on:cur.prev||null,prev:null}}:{...upkeep.done,[id]:{on:today,prev:cur?.on||null}};
-    const sn={...snooze};delete sn[id];
-    commit({...upkeep,done:next,snooze:sn});
+  // Set the full list of dates a job was done; done, hist and snooze all follow from it.
+  const withDates=(u,id,list)=>{
+    const l=[...new Set(list)].filter(Boolean).sort().reverse(),d={...(u.done||{})},h={...(u.hist||{})},sn={...(u.snooze||{})};
+    if(l.length)d[id]={on:l[0],prev:l[1]||null};else d[id]={on:null,prev:null};
+    h[id]=l.slice(0,12);delete sn[id];
+    return{...u,done:d,hist:h,snooze:sn};
   };
-  const snoozeWeek=id=>{commit({...upkeep,snooze:{...snooze,[id]:localISO(addDays(now,7))}});goBack();};
+  const toggle=id=>{const l=datesOf(id);commit(withDates(upkeep,id,l.includes(today)?l.filter(x=>x!==today):[today,...l]));};
+  const snoozeTo=(id,iso)=>{setPickSnooze(null);commit({...upkeep,snooze:{...snooze,[id]:iso}});goBack();};
+  const snoozeWeek=id=>snoozeTo(id,localISO(addDays(now,7)));
   const custom=upkeep.custom||[];
-  const jobs=[...UPKEEP_JOBS,...custom];
+  // Your changes to built-in jobs (turned off, new months, how often, a note) sit on top of the defaults.
+  const edits=upkeep.edits||{};
+  const allJobs=[...UPKEEP_JOBS.map(j=>edits[j.id]?{...j,...edits[j.id],edited:1}:j),...custom];
+  const jobs=allJobs.filter(j=>!j.off);
+  const lawnAll=[...(upkeep.lawn?.length?upkeep.lawn:LAWN_PLAN)].map(s=>edits[s.id]?{...s,...edits[s.id]}:s).sort((a,b)=>a.start.localeCompare(b.start));
+  const lawn=lawnAll.filter(s=>!s.off);
   const REPS=[["once","One time"],["7","Every week"],["30","Every month"],["90","Every 3 months"],["365","Every year"]];
   const startAdd=()=>{setForm({t:"",a:"y",rep:"once",date:today,note:""});show({kind:"add"});};
   const saveForm=()=>{
@@ -352,16 +373,39 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
   const startLog=()=>{setLog({ids:[],date:today});show({kind:"log"});};
   const saveLog=()=>{
     if(!log.ids.length)return;const d={...(upkeep.done||{})},sn={...snooze};
-    log.ids.forEach(id=>{const cur=d[id];if(!cur?.on||cur.on<log.date)d[id]={on:log.date,prev:cur?.on||null};delete sn[id];});
-    commit({...upkeep,done:d,snooze:sn});setLog(null);close();
+    let u={...upkeep,done:d,snooze:sn};log.ids.forEach(id=>{u=withDates(u,id,[log.date,...datesOf(id)]);});
+    commit(u);setLog(null);close();
   };
-  const delJob=id=>{const d={...(upkeep.done||{})},sn={...snooze};delete d[id];delete sn[id];commit({...upkeep,custom:custom.filter(x=>x.id!==id),done:d,snooze:sn});setConfirmDel(null);goBack();};
+  const EVERY=[[7,"Every week"],[14,"Every 2 weeks"],[30,"Every month"],[60,"Every 2 months"],[90,"Every 3 months"],[180,"Every 6 months"],[365,"Once a year"]];
+  const STARTS=[[1,"1st"],[8,"8th"],[15,"15th"],[22,"22nd"]];
+  const startEdit=(id,back)=>{const j=findJob(id);if(!j)return;
+    setEdit({id,lawn:j.a==="l"||!!j.step,custom:!!j.custom,t:j.t||j.step,on:!j.off,every:j.every||null,months:j.months||ALL,d:j.d||1,note:j.note||"",onDate:j.on||null});
+    back?setOpen({kind:"edit",id,back}):show({kind:"edit",id});};
+  const saveEdit=()=>{const e=edit,rv=open?.back?.kind==="review"?{reviewed:{...reviewed,[e.id]:today}}:{};
+    if(e.custom){const t=e.t.trim()||e.t;commit({...upkeep,custom:custom.map(c=>c.id!==e.id?c:{...c,t,s:t.length>18?t.slice(0,17)+"…":t,off:!e.on,note:e.note.trim(),months:[...e.months].sort((a,b)=>a-b),...(c.every?{every:e.every}:{}),...(e.onDate?{on:e.onDate}:{})}),...rv});}
+    else{const orig=UPKEEP_JOBS.find(x=>x.id===e.id)||LAWN_PLAN.find(x=>x.id===e.id)||{},ch={};
+      if(!e.on)ch.off=true;
+      if(!e.lawn){if(e.every&&e.every!==orig.every)ch.every=e.every;const srt=m=>[...(m||[])].sort((a,b)=>a-b).join();if(srt(e.months)!==srt(orig.months))ch.months=[...e.months].sort((a,b)=>a-b);if(!orig.every&&e.d!==(orig.d||1))ch.d=e.d;}
+      if(e.note.trim()!==(orig.note||""))ch.note=e.note.trim();
+      const ed={...edits};if(Object.keys(ch).length)ed[e.id]=ch;else delete ed[e.id];
+      commit({...upkeep,edits:ed,...rv});}
+    setEdit(null);goBack();};
+  const resetEdit=()=>{const ed={...edits};delete ed[edit.id];commit({...upkeep,edits:ed});setEdit(null);goBack();};
+  // Review: every job, on or off, one at a time.
+  const reviewList=[...allJobs.filter(j=>!j.custom),...lawnAll.map(s=>({...s,a:"l",t:s.step,lawnStep:s})),...custom];
+  const reviewed=upkeep.reviewed||{};
+  const startReview=()=>{const i=reviewList.findIndex(j=>!reviewed[j.id]);show({kind:"review",i:i<0?0:i});};
+  const markReviewed=(id,extra={})=>commit({...upkeep,...extra,reviewed:{...reviewed,[id]:today}});
+  const setOff=(id,off)=>{const j=reviewList.find(x=>x.id===id);if(j?.custom)return{custom:custom.map(c=>c.id===id?{...c,off}:c)};const ed={...edits},cur={...(ed[id]||{})};if(off)cur.off=true;else delete cur.off;if(Object.keys(cur).length)ed[id]=cur;else delete ed[id];return{edits:ed};};
+  // Home info: your own copy once you edit it; the blanks to fill in sit at the end.
+  const info=upkeep.info||[...HOME_INFO,{group:"To fill in",rows:HOME_INFO_TODO.map(k=>[k,""])}];
+  const saveInfo=()=>{commit({...upkeep,info:infoEdit.map(g=>({group:g.group,rows:g.rows.filter(([k,v])=>k.trim()||v.trim()).map(([k,v])=>[k.trim(),v.trim()])}))});setInfoEdit(null);};
+  const delJob=id=>{const d={...(upkeep.done||{})},sn={...snooze},h={...hist};delete d[id];delete sn[id];delete h[id];commit({...upkeep,custom:custom.filter(x=>x.id!==id),done:d,snooze:sn,hist:h});setConfirmDel(null);goBack();};
   const snoozed=id=>snooze[id]&&snooze[id]>today;
 
   const rows=jobs.map(j=>({...j,st:jobState(j,done,now)})).filter(j=>j.st&&!snoozed(j.id)&&(j.st!=="done"||done[j.id]?.on===today));
   const order={late:0,due:1,done:2};
   const sorted=a=>rows.filter(j=>j.a===a).sort((x,y)=>order[x.st]-order[y.st]);
-  const lawn=[...(upkeep.lawn?.length?upkeep.lawn:LAWN_PLAN)].sort((a,b)=>a.start.localeCompare(b.start));
   const md=mdOf(now),yr=String(now.getFullYear());
   const lawnDone=s=>(done[s.id]?.on||"").slice(0,4)===yr;
   // This month's step stays up (past due once its week is over) until it's checked off.
@@ -389,7 +433,7 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
   const evs={};[...new Set(week.map(d=>`${d.getFullYear()}-${d.getMonth()+1}`))].forEach(ym=>{const[y,m]=ym.split("-").map(Number);Object.assign(evs,monthEvents(y,m,done,lawn,now,snooze,jobs));});
   const pri={late:0,lawn:1,due:2,mark:3,done:4};
 
-  const findJob=id=>{const j=jobs.find(x=>x.id===id);if(j)return{...j,st:jobState(j,done,now)};const s=lawn.find(x=>x.id===id);return s&&{id:s.id,a:"l",t:`${s.short||"Lawn"}: ${s.step}`,note:s.note,lawnStep:s,st:lawnDone(s)?"done":"due"};};
+  const findJob=id=>{const j=allJobs.find(x=>x.id===id);if(j)return{...j,st:jobState(j,done,now)};const s=lawnAll.find(x=>x.id===id);return s&&{id:s.id,a:"l",t:`${s.short||"Lawn"}: ${s.step}`,note:s.note,lawnStep:s,st:lawnDone(s)?"done":"due"};};
   const colorOf=a=>a==="y"?YARD:a==="l"?LAWN:HOUSE;
   const iconOf=j=>j.a==="l"?"🌿":ICON[j.id]||j.icon||"•";
 
@@ -397,6 +441,9 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
   const sign=c=>({background:`repeating-linear-gradient(90deg,rgba(0,0,0,0.07) 0 2px,transparent 2px 11px),linear-gradient(180deg,#8a6239,#68472a)`,color:"#F6EBD3",fontFamily:"Georgia,serif",fontSize:f(20),padding:`${f(6)}px ${f(14)}px`,display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:f(8),borderBottom:`${f(3)}px solid ${c}`,textShadow:"0 1px 2px rgba(0,0,0,0.5)",flexShrink:0});
   const pill={background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.14)",borderRadius:f(10),color:TEXT,fontFamily:SANS,fontSize:f(17),padding:`${f(8)}px ${f(16)}px`,cursor:"pointer"};
 
+  const field={background:"rgba(0,0,0,0.35)",border:"1px solid rgba(255,255,255,0.25)",borderRadius:f(8),color:TEXT,fontFamily:SANS,fontSize:f(20),padding:`${f(8)}px ${f(12)}px`,width:"100%",boxSizing:"border-box",colorScheme:"dark"};
+  const label=t=><div style={{fontSize:f(15),color:SUB,letterSpacing:"0.1em",margin:`${f(10)}px 0 ${f(5)}px`}}>{t}</div>;
+  const choice=(on,txt,fn,c=LAWN)=><button key={txt} onClick={fn} aria-pressed={on} style={{...pill,fontSize:f(17),background:on?c+"33":pill.background,border:`${on?f(2):1}px solid ${on?c:"rgba(255,255,255,0.14)"}`}}>{on?"● ":""}{txt}</button>;
   const jobRow=j=>{const c=colorOf(j.a),isDone=j.st==="done",late=j.st==="late";return(
     <div key={j.id} style={{display:"flex",alignItems:"center",gap:f(10),padding:`${f(5)}px ${f(10)}px`,borderBottom:"1px solid rgba(255,255,255,0.06)",opacity:isDone?0.5:1}}>
       <button data-job={j.id} onClick={()=>toggle(j.id)} aria-label={(isDone?"Undo ":"Mark done: ")+j.t} style={{width:f(42),height:f(42),flexShrink:0,borderRadius:f(10),border:`${f(3)}px solid ${isDone?c:late?LATE:c+"aa"}`,background:isDone?c+"40":"rgba(0,0,0,0.25)",color:c,fontSize:f(24),cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",padding:0}}>{isDone?"✓":""}</button>
@@ -425,9 +472,9 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
     const ev=monthEvents(vy,vm,done,lawn,now,snooze,jobs),lead=vd.getDay(),dim=new Date(vy,vm,0).getDate(),weeks=Math.ceil((lead+dim)/7);
     return(<div style={{display:"flex",flexDirection:"column",flex:1,minHeight:0}}>
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:f(8),gap:f(10)}}>
-        <button aria-label="Previous month" data-first={off>0?"":undefined} disabled={off===0} onClick={()=>setOpen({kind:"month",off:off-1})} style={{...pill,opacity:off===0?0.3:1}}>◀ {MONTHS[(vm+10)%12]}</button>
+        <button aria-label="Previous month" data-first={off>0?"":undefined} disabled={off===-2} onClick={()=>setOpen({kind:"month",off:off-1})} style={{...pill,opacity:off===-2?0.3:1}}>◀ {MONTHS[(vm+10)%12]}</button>
         <div style={{fontFamily:"Georgia,serif",fontSize:f(28),color:"#F6EBD3"}}>{vd.toLocaleDateString("en-US",{month:"long",year:"numeric"})}</div>
-        <button aria-label="Next month" data-first={off===0?"":undefined} disabled={off===11} onClick={()=>setOpen({kind:"month",off:off+1})} style={{...pill,opacity:off===11?0.3:1}}>{MONTHS[vm%12]} ▶</button>
+        <button aria-label="Next month" data-first={off<=0?"":undefined} disabled={off===11} onClick={()=>setOpen({kind:"month",off:off+1})} style={{...pill,opacity:off===11?0.3:1}}>{MONTHS[vm%12]} ▶</button>
       </div>
       <div style={{display:"grid",gridTemplateColumns:"repeat(7,minmax(0,1fr))",gap:f(4)}}>
         {["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d=><div key={d} style={{fontSize:f(14),color:SUB,textAlign:"center",letterSpacing:"0.08em"}}>{d.toUpperCase()}</div>)}
@@ -446,8 +493,9 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
     </div>);
   };
 
+  const whenText=j=>j.a==="l"?`${mdLabel(j.lawnStep.start)}${j.lawnStep.end?` to ${mdLabel(j.lawnStep.end)}`:""}`:j.every?`Every ${j.every%30===0?`${j.every/30} month${j.every===30?"":"s"}`:j.every%7===0?`${j.every/7===1?"week":`${j.every/7} weeks`}`:j.every===365?"year":`${j.every} days`}`.replace("Every 12 months","Once a year").replace("Every year","Once a year")+(j.months&&j.months.length<12?`, ${monthsLabel(j.months)}`:""):j.on?`Due ${atNoon(j.on).toLocaleDateString("en-US",{month:"short",day:"numeric"})}`:j.months.length===12?"Any time of year":`${monthsLabel(j.months)}, around the ${ordinal(j.d||1)}`;
   const jobPanel=id=>{const j=findJob(id);if(!j)return null;const how=j.a==="l"?lawnHow(j.lawnStep):HOW[j.id]||{},c=colorOf(j.a),isDoneToday=done[j.id]?.on===today,last=done[j.id]?.on;
-    const when=j.a==="l"?`${mdLabel(j.lawnStep.start)}${j.lawnStep.end?` to ${mdLabel(j.lawnStep.end)}`:""}`:j.every?`Every ${j.every%30===0?`${j.every/30} month${j.every===30?"":"s"}`:j.every%7===0?`${j.every/7===1?"week":`${j.every/7} weeks`}`:j.every===365?"year":`${j.every} days`}`.replace("Every 12 months","Once a year").replace("Every year","Once a year"):j.on?`Due ${atNoon(j.on).toLocaleDateString("en-US",{month:"short",day:"numeric"})}`:j.months.length===12?"Any time of year":`${MONTHS[j.months[0]-1]}${j.months.length>1?` to ${MONTHS[j.months[j.months.length-1]-1]}`:""}`;
+    const when=whenText(j);
     return(<>
       <div style={{display:"flex",alignItems:"center",gap:f(16),marginBottom:f(10)}}>
         <span style={{fontSize:f(52)}}>{iconOf(j)}</span>
@@ -465,15 +513,19 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
         <div>
           {!j.custom&&<><div style={{fontSize:f(15),color:SUB,letterSpacing:"0.1em",marginBottom:f(6)}}>YOU'LL NEED</div>
           <div style={{fontSize:f(19),lineHeight:1.35,marginBottom:f(14)}}>{how.need||"Nothing special"}</div></>}
-          <div style={{fontSize:f(15),color:SUB,letterSpacing:"0.1em",marginBottom:f(6)}}>LAST DONE</div>
-          <div style={{fontSize:f(19)}}>{last?atNoon(last).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}):"Not checked off here yet"}</div>
+          <div style={{fontSize:f(15),color:SUB,letterSpacing:"0.1em",marginBottom:f(6)}}>DONE ON</div>
+          {datesOf(j.id).length===0&&<div style={{fontSize:f(18),color:SUB,marginBottom:f(6)}}>Not checked off here yet</div>}
+          {datesOf(j.id).slice(0,5).map(o=><div key={o} style={{display:"flex",alignItems:"center",gap:f(8),fontSize:f(18),padding:`${f(2)}px 0`}}><span style={{flex:1}}>{atNoon(o).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",year:"numeric"})}</span><button aria-label={`Remove ${o}`} onClick={()=>commit(withDates(upkeep,j.id,datesOf(j.id).filter(x=>x!==o)))} style={{...pill,fontSize:f(13),padding:`${f(2)}px ${f(8)}px`,color:SUB}}>✕</button></div>)}
+          <div style={{display:"flex",gap:f(6),marginTop:f(6)}}><input type="date" aria-label="Add a date it was done" max={today} value={addDate} onChange={e=>setAddDate(e.target.value)} style={{...field,fontSize:f(15),padding:`${f(4)}px ${f(8)}px`,flex:1,width:"auto"}}/><button disabled={!addDate} onClick={()=>{commit(withDates(upkeep,j.id,[addDate>today?today:addDate,...datesOf(j.id)]));setAddDate("");}} style={{...pill,fontSize:f(14),padding:`${f(4)}px ${f(10)}px`,opacity:addDate?1:0.4}}>＋ Add</button></div>
         </div>
       </div>
       <div style={{display:"flex",gap:f(12),marginTop:f(12)}}>
         <button data-first="" onClick={()=>{toggle(j.id);goBack();}} style={{...pill,background:isDoneToday?"rgba(255,255,255,0.06)":c+"33",border:`${f(2)}px solid ${c}`,fontSize:f(20),fontWeight:"bold"}}>{isDoneToday?"↩ Undo":"✓ Mark done"}</button>
-        {!isDoneToday&&<button onClick={()=>snoozeWeek(j.id)} style={pill}>⏰ Remind me next week</button>}
-        {j.custom&&<button onClick={()=>confirmDel===j.id?delJob(j.id):setConfirmDel(j.id)} style={{...pill,color:LATE}}>{confirmDel===j.id?"Press again to delete":"🗑 Delete job"}</button>}
-        <button onClick={goBack} style={{...pill,marginLeft:"auto"}}>{open?.back?"◀ Back":"Close"}</button>
+        {pickSnooze!==null?<><input type="date" aria-label="Remind me on" min={today} value={pickSnooze} onChange={e=>setPickSnooze(e.target.value)} style={{...field,width:f(220)}}/><button disabled={!pickSnooze} onClick={()=>snoozeTo(j.id,pickSnooze)} style={pill}>⏰ Set</button><button onClick={()=>setPickSnooze(null)} style={pill}>Cancel</button></>
+        :!isDoneToday&&<><button onClick={()=>snoozeWeek(j.id)} style={pill}>⏰ Next week</button><button onClick={()=>setPickSnooze(localISO(addDays(now,14)))} style={pill}>📅 Pick a date</button></>}
+        {pickSnooze===null&&<button onClick={()=>startEdit(j.id,open)} style={pill}>✏️ Edit</button>}
+        {j.custom&&pickSnooze===null&&<button onClick={()=>confirmDel===j.id?delJob(j.id):setConfirmDel(j.id)} style={{...pill,color:LATE}}>{confirmDel===j.id?"Press again to delete":"🗑 Delete job"}</button>}
+        <button onClick={()=>{setPickSnooze(null);goBack();}} style={{...pill,marginLeft:"auto"}}>{open?.back?"◀ Back":"Close"}</button>
       </div>
     </>);};
 
@@ -483,9 +535,6 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
     <div style={{display:"flex",justifyContent:"flex-end",marginTop:f(12)}}><button data-first="" onClick={goBack} style={pill}>{open?.back?"◀ Back":"Close"}</button></div>
   </>);};
 
-  const field={background:"rgba(0,0,0,0.35)",border:"1px solid rgba(255,255,255,0.25)",borderRadius:f(8),color:TEXT,fontFamily:SANS,fontSize:f(20),padding:`${f(8)}px ${f(12)}px`,width:"100%",boxSizing:"border-box",colorScheme:"dark"};
-  const label=t=><div style={{fontSize:f(15),color:SUB,letterSpacing:"0.1em",margin:`${f(10)}px 0 ${f(5)}px`}}>{t}</div>;
-  const choice=(on,txt,fn,c=LAWN)=><button key={txt} onClick={fn} aria-pressed={on} style={{...pill,fontSize:f(17),background:on?c+"33":pill.background,border:`${on?f(2):1}px solid ${on?c:"rgba(255,255,255,0.14)"}`}}>{on?"● ":""}{txt}</button>;
   const addPanel=()=>form&&(<>
     <div style={{fontFamily:"Georgia,serif",fontSize:f(30),color:"#F6EBD3"}}>📌 Add a job</div>
     {label("WHAT NEEDS DOING")}
@@ -537,17 +586,77 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
       </div>
     </>);};
 
+  const editPanel=()=>{const e=edit;if(!e)return null;const set=x=>setEdit({...e,...x});const tm=m=>{const has=e.months.includes(m);if(has&&e.months.length===1)return;set({months:has?e.months.filter(x=>x!==m):[...e.months,m]});};
+    return(<>
+      <div style={{fontFamily:"Georgia,serif",fontSize:f(28),color:"#F6EBD3"}}>✏️ {e.t}</div>
+      <div style={{overflowY:"auto",minHeight:0,flex:1}}>
+      {e.custom&&<>{label("NAME")}<input aria-label="Job name" value={e.t} onChange={x=>set({t:x.target.value})} style={field}/></>}
+      {label("ON THE SCHEDULE?")}
+      <div style={{display:"flex",gap:f(8)}}>{choice(e.on,"Yes, keep it",()=>set({on:true}))}{choice(!e.on,"No, turn it off",()=>set({on:false}),LATE)}</div>
+      {e.on&&!e.lawn&&<>
+        {e.every&&<>{label("HOW OFTEN")}<div style={{display:"flex",gap:f(8),flexWrap:"wrap"}}>{EVERY.map(([v,t])=>choice(e.every===v,t,()=>set({every:v})))}</div></>}
+        {e.onDate&&<>{label("ON")}<input type="date" aria-label="Date" value={e.onDate} onChange={x=>x.target.value&&set({onDate:x.target.value})} style={{...field,width:f(240)}}/></>}
+        {!e.onDate&&<>{label(e.every?"WHICH MONTHS":"WHICH MONTHS (IT SHOWS UP IN THE FIRST ONE OF EACH STRETCH)")}<div style={{display:"grid",gridTemplateColumns:"repeat(12,minmax(0,1fr))",gap:f(6)}}>{ALL.map(m=>choice(e.months.includes(m),MONTHS[m-1],()=>tm(m)))}</div></>}
+        {!e.every&&!e.onDate&&<>{label("STARTS AROUND THE")}<div style={{display:"flex",gap:f(8)}}>{STARTS.map(([v,t])=>choice(e.d===v,t,()=>set({d:v})))}</div></>}
+      </>}
+      {label("NOTE")}<input aria-label="Note" value={e.note} onChange={x=>set({note:x.target.value})} placeholder="Anything to remember about this one" style={field}/>
+      </div>
+      <div style={{display:"flex",gap:f(12),marginTop:f(14)}}>
+        <button onClick={saveEdit} style={{...pill,fontSize:f(20),fontWeight:"bold",background:LAWN+"33",border:`${f(2)}px solid ${LAWN}`}}>✓ Save</button>
+        {edits[e.id]&&<button onClick={resetEdit} style={pill}>↺ Back to the original</button>}
+        <button onClick={()=>{setEdit(null);goBack();}} style={{...pill,marginLeft:"auto"}}>Cancel</button>
+      </div>
+    </>);};
+
+  const reviewPanel=i=>{const N=reviewList.length,n=reviewList.filter(j=>reviewed[j.id]).length,j=reviewList[i];
+    const go=x=>setOpen({kind:"review",i:x});
+    if(!j)return(<>
+      <div style={{fontFamily:"Georgia,serif",fontSize:f(30),color:"#F6EBD3"}}>📋 All {N} jobs reviewed</div>
+      <div style={{fontSize:f(20),margin:`${f(12)}px 0`,flex:1}}>Thanks. You can change any job later from its details, or start the review over.</div>
+      <div style={{display:"flex",gap:f(12)}}><button data-first="" onClick={close} style={pill}>Close</button><button onClick={()=>{commit({...upkeep,reviewed:{}});go(0);}} style={pill}>↺ Start over</button><button onClick={()=>go(N-1)} style={pill}>◀ Last job</button></div>
+    </>);
+    const isOff=!!j.off,c=colorOf(j.a);
+    return(<>
+      <div style={{display:"flex",alignItems:"baseline",gap:f(14)}}>
+        <div style={{fontFamily:"Georgia,serif",fontSize:f(26),color:"#F6EBD3"}}>📋 Review jobs</div>
+        <div style={{fontSize:f(16),color:SUB}}>Job {i+1} of {N} · {n} reviewed</div>
+      </div>
+      <div style={{height:f(8),background:"rgba(255,255,255,0.08)",borderRadius:f(4),margin:`${f(8)}px 0 ${f(14)}px`}}><div style={{width:`${n/N*100}%`,height:"100%",background:LAWN,borderRadius:f(4)}}/></div>
+      <div style={{flex:1,minHeight:0,display:"flex",gap:f(18),alignItems:"flex-start"}}>
+        <span style={{fontSize:f(64)}}>{iconOf(j)}</span>
+        <div style={{flex:1,minWidth:0}}>
+          <div style={{fontSize:f(15),color:c,letterSpacing:"0.12em"}}>{j.a==="y"?"YARD":j.a==="l"?"LAWN PROGRAM":"HOUSE"}{reviewed[j.id]?" · REVIEWED":""}</div>
+          <div style={{fontFamily:"Georgia,serif",fontSize:f(34),lineHeight:1.1,color:isOff?SUB:"#F6EBD3",textDecoration:isOff?"line-through":"none"}}>{j.t}</div>
+          <div style={{fontSize:f(24),color:isOff?SUB:TEXT,marginTop:f(8)}}>{isOff?"Turned off":whenText(j)}</div>
+          {j.note&&<div style={{fontSize:f(18),color:SUB,marginTop:f(8),lineHeight:1.3}}>{j.note}</div>}
+        </div>
+      </div>
+      <div style={{display:"flex",gap:f(10),marginTop:f(14),flexWrap:"wrap"}}>
+        <button data-first="" onClick={()=>{markReviewed(j.id,setOff(j.id,false));go(i+1);}} style={{...pill,fontSize:f(20),fontWeight:"bold",background:LAWN+"33",border:`${f(2)}px solid ${LAWN}`}}>✓ {isOff?"Turn back on":"Keep it"}</button>
+        <button onClick={()=>startEdit(j.id,{kind:"review",i:i+1})} style={{...pill,fontSize:f(20)}}>✏️ Change it</button>
+        {!isOff&&<button onClick={()=>{markReviewed(j.id,setOff(j.id,true));go(i+1);}} style={{...pill,fontSize:f(20),color:LATE}}>✕ Turn it off</button>}
+        <button disabled={i===0} onClick={()=>go(i-1)} style={{...pill,marginLeft:"auto",opacity:i===0?0.3:1}}>◀ Back</button>
+        <button onClick={()=>go(i+1)} style={pill}>Skip ▶</button>
+        <button onClick={close} style={pill}>Close</button>
+      </div>
+    </>);};
+
   const infoPanel=()=>(<>
     <div style={{fontFamily:"Georgia,serif",fontSize:f(30),color:"#F6EBD3",marginBottom:f(10)}}>🏠 Home info</div>
     <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1fr)",gap:f(22),overflowY:"auto",minHeight:0,flex:1}}>
-      {HOME_INFO.map(g=><div key={g.group}>
+      {(infoEdit||info).map((g,gi)=><div key={gi}>
         <div style={{fontSize:f(15),color:SUB,letterSpacing:"0.1em",marginBottom:f(6)}}>{g.group.toUpperCase()}</div>
-        {g.rows.map(([k,v])=><div key={k} style={{display:"grid",gridTemplateColumns:`${f(150)}px minmax(0,1fr)`,gap:f(10),fontSize:f(19),lineHeight:1.3,padding:`${f(5)}px 0`,borderBottom:"1px solid rgba(255,255,255,0.08)"}}><span style={{color:LAWN}}>{k}</span><span>{v}{k==="Humidifier pad"&&done.humidpad?.on?` Last done ${atNoon(done.humidpad.on).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})}.`:""}</span></div>)}
+        {infoEdit?<>{g.rows.map(([k,v],ri)=>{const up=(x,y)=>setInfoEdit(infoEdit.map((G,a)=>a!==gi?G:{...G,rows:G.rows.map((R,b)=>b!==ri?R:x===0?[y,R[1]]:[R[0],y])}));return(<div key={ri} style={{display:"grid",gridTemplateColumns:`${f(170)}px minmax(0,1fr) auto`,gap:f(6),padding:`${f(3)}px 0`}}>
+          <input aria-label="Item" value={k} onChange={e=>up(0,e.target.value)} style={{...field,fontSize:f(16),padding:`${f(5)}px ${f(8)}px`}}/>
+          <input aria-label={`${k||"Item"} details`} value={v} onChange={e=>up(1,e.target.value)} style={{...field,fontSize:f(16),padding:`${f(5)}px ${f(8)}px`}}/>
+          <button aria-label={`Remove ${k}`} onClick={()=>setInfoEdit(infoEdit.map((G,a)=>a!==gi?G:{...G,rows:G.rows.filter((_,b)=>b!==ri)}))} style={{...pill,fontSize:f(14),padding:`${f(4)}px ${f(9)}px`,color:SUB}}>✕</button></div>);})}
+          <button onClick={()=>setInfoEdit(infoEdit.map((G,a)=>a!==gi?G:{...G,rows:[...G.rows,["",""]]}))} style={{...pill,fontSize:f(14),padding:`${f(4)}px ${f(10)}px`,marginTop:f(4)}}>＋ Add a line</button></>
+        :g.rows.map(([k,v])=><div key={k} style={{display:"grid",gridTemplateColumns:`${f(150)}px minmax(0,1fr)`,gap:f(10),fontSize:f(19),lineHeight:1.3,padding:`${f(5)}px 0`,borderBottom:"1px solid rgba(255,255,255,0.08)"}}><span style={{color:LAWN}}>{k}</span><span style={{color:v?TEXT:SUB}}>{v||"Not filled in yet"}{k==="Humidifier pad"&&done.humidpad?.on?` Last done ${atNoon(done.humidpad.on).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})}.`:""}</span></div>)}
       </div>)}
     </div>
     <div style={{display:"flex",gap:f(12),marginTop:f(12),alignItems:"center"}}>
-      <div style={{fontSize:f(16),color:SUB,flex:1}}>Still to add: {HOME_INFO_TODO.join(", ")}</div>
-      <button data-first="" onClick={close} style={pill}>Close</button>
+      {infoEdit?<><button onClick={saveInfo} style={{...pill,fontWeight:"bold",background:LAWN+"33",border:`${f(2)}px solid ${LAWN}`}}>✓ Save</button><button onClick={()=>setInfoEdit(null)} style={pill}>Cancel</button><div style={{flex:1}}/></>
+      :<><button onClick={()=>setInfoEdit(info.map(g=>({...g,rows:g.rows.map(r=>[...r])})))} style={pill}>✏️ Edit info</button><div style={{flex:1}}/><button data-first="" onClick={close} style={pill}>Close</button></>}
     </div>
   </>);
 
@@ -596,7 +705,7 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
           <div><div style={{fontSize:f(32),fontWeight:"bold",lineHeight:1}}>{wx.current.temp}°</div><div style={{fontSize:f(14),color:SUB}}>{t0?`${t0.hi}° / ${t0.lo}°`:wx.current.desc}</div></div>
           {t0&&<div style={{fontSize:f(15),color:yardDay?YARD:SUB,maxWidth:f(120),lineHeight:1.2}}>{yardDay?"Good day for yard work":"Not much of a yard day"}</div>}
         </div>}
-        <div style={{display:"grid",gridTemplateColumns:"auto auto",gap:f(6),alignSelf:"flex-start"}}><button onClick={startLog} style={{...pill,fontSize:f(14),fontWeight:"bold",padding:`${f(6)}px ${f(12)}px`,color:TEXT,background:LAWN+"2E",border:`${f(2)}px solid ${LAWN}`}}>✓ Log a job</button><button onClick={startAdd} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:TEXT}}>＋ Add a job</button><button aria-label="Home info" onClick={()=>show({kind:"info"})} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:TEXT}}>🏠 Home info</button><button onClick={onExit} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:SUB}}>✕ Exit</button></div>
+        <div style={{display:"grid",gridTemplateColumns:"auto auto auto",gap:f(6),alignSelf:"flex-start"}}><button onClick={startLog} style={{...pill,fontSize:f(14),fontWeight:"bold",padding:`${f(6)}px ${f(12)}px`,color:TEXT,background:LAWN+"2E",border:`${f(2)}px solid ${LAWN}`}}>✓ Log a job</button><button onClick={startAdd} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:TEXT}}>＋ Add a job</button><button onClick={startReview} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:TEXT}}>📋 Review jobs</button><button aria-label="Home info" onClick={()=>show({kind:"info"})} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:TEXT}}>🏠 Home info</button><button onClick={onExit} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:SUB}}>✕ Exit</button></div>
       </div>
     </div>
     {heads.length>0&&<div style={{flexShrink:0,fontSize:f(17),color:"#CFE6FF",background:"rgba(120,170,230,0.15)",border:"1px solid rgba(120,170,230,0.35)",borderRadius:f(10),padding:`${f(5)}px ${f(14)}px`}}>⚠ {heads[0]}</div>}
@@ -635,15 +744,15 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
       </div>
     </div>
     <div style={{display:"grid",gridTemplateColumns:"repeat(12,minmax(0,1fr))",gap:f(5),flexShrink:0}}>
-      {MONTHS.map((m,i)=>{const cur=i===now.getMonth();const starts=UPKEEP_JOBS.filter(j=>!j.every&&j.months.length<12&&j.months[0]===i+1);const ls=lawn.filter(s=>Number(s.start.slice(0,2))===i+1);return(
+      {MONTHS.map((m,i)=>{const cur=i===now.getMonth();const starts=jobs.filter(j=>!j.every&&!j.on&&j.months.length<12&&runStart(j.months,i+1));const ls=lawn.filter(s=>Number(s.start.slice(0,2))===i+1);return(
         <button key={m} onClick={()=>show({kind:"month",off:(i-now.getMonth()+12)%12})} aria-label={`Show ${m} on the calendar`} style={{background:cur?"rgba(232,207,122,0.2)":"rgba(12,20,12,0.85)",border:`${cur?2:1}px solid ${cur?LAWN:"rgba(255,255,255,0.1)"}`,borderRadius:f(8),padding:`${f(4)}px ${f(6)}px`,height:f(54),textAlign:"left",fontFamily:SANS,cursor:"pointer",display:"flex",flexDirection:"column",minWidth:0,overflow:"hidden",color:TEXT}}>
           <div style={{fontSize:f(15),color:cur?LAWN:"#F6EBD3",fontWeight:"bold",letterSpacing:"0.06em"}}>{m.toUpperCase()}</div>
           <div style={{fontSize:f(12),color:SUB,whiteSpace:"nowrap"}}>{starts.length} job{starts.length===1?"":"s"}{ls.length?<span style={{color:LAWN}}> · 🌿{ls.length}</span>:""}</div>
         </button>);})}
     </div>
     {open&&<div style={{position:"absolute",inset:0,background:"rgba(0,0,0,0.6)",display:"flex",alignItems:"center",justifyContent:"center",padding:f(open.kind==="month"?20:40)}}>
-      <div ref={panelRef} role="dialog" aria-label={open.kind==="month"?"Month calendar":open.kind==="lawn"?"Lawn program":open.kind==="info"?"Home info":open.kind==="add"?"Add a job":open.kind==="log"?"Log a job":open.kind==="day"?"Day list":"Job details"} style={{...panel,background:"rgba(16,26,16,0.97)",padding:f(22),width:"100%",maxWidth:open.kind==="month"?"none":open.kind==="lawn"?f(1220):f(980),height:open.kind==="month"?"100%":"auto",maxHeight:"100%",border:`1px solid rgba(255,255,255,0.15)`}}>
-        {open.kind==="month"?<>{monthGrid(open.off)}<div style={{display:"flex",justifyContent:"flex-end",marginTop:f(10)}}><button onClick={close} style={pill}>Close</button></div></>:open.kind==="lawn"?lawnPanel():open.kind==="info"?infoPanel():open.kind==="add"?addPanel():open.kind==="log"?logPanel():open.kind==="day"?dayPanel(open.iso):jobPanel(open.id)}
+      <div ref={panelRef} role="dialog" aria-label={open.kind==="month"?"Month calendar":open.kind==="lawn"?"Lawn program":open.kind==="info"?"Home info":open.kind==="add"?"Add a job":open.kind==="log"?"Log a job":open.kind==="edit"?"Edit a job":open.kind==="review"?"Review jobs":open.kind==="day"?"Day list":"Job details"} style={{...panel,background:"rgba(16,26,16,0.97)",padding:f(22),width:"100%",maxWidth:open.kind==="month"?"none":open.kind==="lawn"?f(1220):f(980),height:open.kind==="month"?"100%":"auto",maxHeight:"100%",border:`1px solid rgba(255,255,255,0.15)`}}>
+        {open.kind==="month"?<>{monthGrid(open.off)}<div style={{display:"flex",justifyContent:"flex-end",marginTop:f(10)}}><button onClick={close} style={pill}>Close</button></div></>:open.kind==="lawn"?lawnPanel():open.kind==="info"?infoPanel():open.kind==="add"?addPanel():open.kind==="log"?logPanel():open.kind==="edit"?editPanel():open.kind==="review"?reviewPanel(open.i):open.kind==="day"?dayPanel(open.iso):jobPanel(open.id)}
       </div>
     </div>}
   </div>);

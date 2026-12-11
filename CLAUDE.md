@@ -36,8 +36,14 @@ body. Read recent ones before assuming something is undocumented.
   `months` + `d` = a seasonal window), with a how-to in `HOW` and an icon in
   `ICON` for each. `LAWN_PLAN` is the neighbor's 5-step lawn sheet, `HOME_INFO`
   the part sizes and models. Saved state is one Firestore key, `fp2:upkeep`:
-  `{done:{id:{on,prev}}, snooze:{id:iso}, custom:[jobs added in the app], lawn}`.
-  "Log a job" writes `done` with a past date; the next due date counts from it.
+  `{done:{id:{on,prev}}, hist:{id:[iso,...12 max]}, snooze:{id:iso},
+  custom:[jobs added in the app], edits:{id:{off,every,months,d,note}},
+  reviewed:{id:iso}, info:[{group,rows:[[label,value]]}], lawn}`.
+  `edits` only holds what differs from the built-in job, and sits on top of it;
+  `off:true` hides a job without deleting it. `info` replaces `HOME_INFO` once
+  he edits Home info in the app. "Log a job" and the history list in a job's
+  details write `done` and `hist`; the next due date counts from the newest.
+  Weekend (`sat`) jobs: Saturday or Sunday both count, so Sunday isn't late.
   Keep the street address, the neighbor's name/contact and costs out of this
   file: the repo is public.
 - `scripts/backup-firestore.js` — pre-deploy Firestore snapshot script.
