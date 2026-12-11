@@ -115,13 +115,13 @@ export default function App(){
     <VersionBadge/>
     {syncLost&&<div style={{position:"fixed",left:12,right:12,bottom:36,zIndex:3000,display:"flex",gap:12,alignItems:"center",justifyContent:"center",flexWrap:"wrap",background:"#3a1c14",border:"1px solid #f44336",borderRadius:10,padding:12,color:"#fff",fontSize:14}}><span>Updates from other devices have stopped. Reload before changing anything.</span><button style={S.btn()} onClick={()=>window.location.reload()}>Reload</button></div>}
     {loginTarget&&<LoginModal user={loginTarget} auth={auth} onSuccess={pwd=>handleLoginSuccess(loginTarget,pwd)} onClose={()=>setLoginTarget(null)}/>}
-    {!currentUser&&upkeepMode&&<UpkeepDisplay upkeep={upkeep} setUpkeep={setUpkeep} save={u=>store.save("fp2:upkeep",u)} onExit={exitUpkeep}/>}
+    {upkeepMode&&<UpkeepDisplay upkeep={upkeep} setUpkeep={setUpkeep} save={u=>store.save("fp2:upkeep",u)} onExit={exitUpkeep}/>}
     {!currentUser&&!upkeepMode&&tvMode&&<TVDisplay mealPlan={mealPlan} nextWeekPlan={nextWeekPlan} events={events} shopList={shopList} bills={bills} messages={messages} chores={chores} sharedTodos={appSettings.sharedTodoEnabled?sharedTodos:null} appSettings={appSettings} onExit={exitTv} onLogin={k=>{exitTv();setLoginTarget(k);}}/>}
     {!currentUser&&!tvMode&&!upkeepMode&&<PublicHomeScreen mealPlan={mealPlan} shopList={shopList} setShopList={setShopList} bills={bills} onLogin={handleLogin} appSettings={appSettings} messages={messages} shopSettings={shopSettings} events={events} onTv={enterTv} onUpkeep={enterUpkeep}/>}
-    {currentUser==="brad"&&<BradDashboard {...sharedProps} accounts={accounts} setAccounts={setAccounts} debts={debts} setDebts={setDebts} expenses={expenses} setExpenses={setExpenses} goals={goals} setGoals={setGoals} auth={auth} setAuth={setAuth} onLogout={handleLogout}/>}
-    {currentUser==="maryBeth"&&<MaryBethDashboard {...sharedProps} accounts={accounts} setAccounts={setAccounts} debts={debts} setDebts={setDebts} expenses={expenses} setExpenses={setExpenses} goals={goals} setGoals={setGoals} onLogout={handleLogout}/>}
-    {currentUser==="bradyn"&&<BradynDashboard {...sharedProps} onLogout={handleLogout}/>}
-    {currentUser==="parker"&&<ParkerTab {...sharedProps} onLogout={handleLogout}/>}
-    {currentUser==="ryder"&&<RyderTab {...sharedProps} onLogout={handleLogout}/>}
+    {!upkeepMode&&currentUser==="brad"&&<BradDashboard {...sharedProps} onUpkeep={enterUpkeep} accounts={accounts} setAccounts={setAccounts} debts={debts} setDebts={setDebts} expenses={expenses} setExpenses={setExpenses} goals={goals} setGoals={setGoals} auth={auth} setAuth={setAuth} onLogout={handleLogout}/>}
+    {!upkeepMode&&currentUser==="maryBeth"&&<MaryBethDashboard {...sharedProps} onUpkeep={enterUpkeep} accounts={accounts} setAccounts={setAccounts} debts={debts} setDebts={setDebts} expenses={expenses} setExpenses={setExpenses} goals={goals} setGoals={setGoals} onLogout={handleLogout}/>}
+    {!upkeepMode&&currentUser==="bradyn"&&<BradynDashboard {...sharedProps} onLogout={handleLogout}/>}
+    {!upkeepMode&&currentUser==="parker"&&<ParkerTab {...sharedProps} onLogout={handleLogout}/>}
+    {!upkeepMode&&currentUser==="ryder"&&<RyderTab {...sharedProps} onLogout={handleLogout}/>}
   </div>);
 }

@@ -225,7 +225,7 @@ function RyderTab({mealPlan,shopRequests,setShopRequests,mealSuggestions,setMeal
 // with badge dots, and the global BillsBanner. `children` and `extraHeader`
 // are render-props (S => JSX) since the per-user tab content and header
 // extras need the computed style object too.
-function DashboardShell({userKey,groups,badges,extraHeader,maxWidth=1300,appSettings,setAppSettings,shopList,setShopList,shopSettings,bills,onLogout,tab,setTab,children}){
+function DashboardShell({userKey,groups,badges,extraHeader,maxWidth=1300,appSettings,setAppSettings,shopList,setShopList,shopSettings,bills,onLogout,onUpkeep,tab,setTab,children}){
   const [showShopView,setShowShopView]=useState(false);
   const [userTheme,setUserTheme]=useState(appSettings?.userThemes?.[userKey]||"dark");
   const [menu,setMenu]=useState(null);
@@ -250,7 +250,7 @@ function DashboardShell({userKey,groups,badges,extraHeader,maxWidth=1300,appSett
   const saveTheme=key=>{setUserTheme(key);const updated={...appSettings,userThemes:{...appSettings.userThemes,[userKey]:key}};setAppSettings(updated);store.save("fp2:appSettings",updated);};
   return(<div style={S.page}>
     {showShopView&&<ShoppingListView shopList={shopList} setShopList={setShopList} shopSettings={shopSettings} onClose={()=>setShowShopView(false)} canAdd/>}
-    <UserHeader user={userKey} slim S={S} extra={<div style={{display:"flex",gap:8,alignItems:"center"}}><button onClick={()=>setShowShopView(true)} style={{...S.btnGhost,fontSize:14,padding:"6px 12px"}}>🛒</button>{extraHeader&&extraHeader(S)}</div>}/>
+    <UserHeader user={userKey} slim S={S} extra={<div style={{display:"flex",gap:8,alignItems:"center"}}><button onClick={()=>setShowShopView(true)} style={{...S.btnGhost,fontSize:14,padding:"6px 12px"}}>🛒</button>{onUpkeep&&<button onClick={onUpkeep} aria-label="Home & Yard" title="Home & Yard" style={{...S.btnGhost,fontSize:14,padding:"6px 12px"}}>🏡</button>}{extraHeader&&extraHeader(S)}</div>}/>
     <div style={{maxWidth,margin:"0 auto",padding:"16px 16px 90px"}}>
       {tab!=="home"&&bills&&<BillsBanner bills={bills} S={S}/>}
       {children(S)}
@@ -310,7 +310,7 @@ function BradDashboard(props){
     {g:"Settings",tabs:[{id:"settings",label:"Settings",icon:"⚙️"}]},
   ];
   return(
-    <DashboardShell userKey="brad" groups={GROUPS} badges={{meals:pendingCount,board:msgPending}} maxWidth={1400} appSettings={appSettings} setAppSettings={setAppSettings} shopList={shopList} setShopList={setShopList} shopSettings={shopSettings} bills={bills} onLogout={onLogout} tab={tab} setTab={setTab}>
+    <DashboardShell userKey="brad" groups={GROUPS} badges={{meals:pendingCount,board:msgPending}} maxWidth={1400} appSettings={appSettings} setAppSettings={setAppSettings} shopList={shopList} setShopList={setShopList} shopSettings={shopSettings} bills={bills} onLogout={onLogout} onUpkeep={props.onUpkeep} tab={tab} setTab={setTab}>
       {S=>(<>
         {tab==="home"&&<PersonalHomeScreen currentUser="brad" myTodos={todoOn?todos?.brad:null} onOpenMyTodos={()=>setTab("todo")} sharedTodos={sharedTodoOn?sharedTodos:null} onOpenTodos={()=>setTab("stodo")} onOpenBills={()=>setTab("bills")} mealPlan={mealPlan} nextWeekPlan={nextWeekPlan} bills={bills||[]} chores={chores||[]} setChores={setChores} choreLog={choreLog} setChoreLog={setChoreLog} messages={messages||[]} appSettings={appSettings} events={events} setEvents={setEvents} S={S}/>}
         {tab==="cal"&&<CalendarTab events={events} setEvents={setEvents} currentUser="brad" canEdit={true} S={S}/>}
@@ -330,7 +330,7 @@ function BradDashboard(props){
 }
 
 // ── MARY BETH DASHBOARD ───────────────────────────────────────────────────────
-function MaryBethDashboard({bills,setBills,billHistory,setBillHistory,billTemplates,setBillTemplates,mealPlan,nextWeekPlan,mealPlans,setMealPlans,mealFavs,setMealFavs,shopStaples,setShopStaples,shopList,setShopList,mealSuggestions,setMealSuggestions,shopRequests,setShopRequests,profile,setProfile,chores,setChores,messages,setMessages,appSettings,setAppSettings,mealDetails,setMealDetails,shopSettings,setShopSettings,payAccounts,setPayAccounts,events,setEvents,todos,setTodos,sharedTodos,setSharedTodos,choreLog,setChoreLog,allowance,setAllowance,accounts,setAccounts,debts,setDebts,expenses,setExpenses,goals,setGoals,onLogout}){
+function MaryBethDashboard({bills,setBills,billHistory,setBillHistory,billTemplates,setBillTemplates,mealPlan,nextWeekPlan,mealPlans,setMealPlans,mealFavs,setMealFavs,shopStaples,setShopStaples,shopList,setShopList,mealSuggestions,setMealSuggestions,shopRequests,setShopRequests,profile,setProfile,chores,setChores,messages,setMessages,appSettings,setAppSettings,mealDetails,setMealDetails,shopSettings,setShopSettings,payAccounts,setPayAccounts,events,setEvents,todos,setTodos,sharedTodos,setSharedTodos,choreLog,setChoreLog,allowance,setAllowance,accounts,setAccounts,debts,setDebts,expenses,setExpenses,goals,setGoals,onLogout,onUpkeep}){
   const [tab,setTab]=useState("home");
   const saveTodos=u=>{const updated={...todos,maryBeth:u};setTodos(updated);store.save("fp2:todos",updated);};
   const todoOn=appSettings?.todoEnabled?.maryBeth!==false;
@@ -345,7 +345,7 @@ function MaryBethDashboard({bills,setBills,billHistory,setBillHistory,billTempla
     {g:"Settings",tabs:[{id:"settings",label:"Settings",icon:"⚙️"}]},
   ];
   return(
-    <DashboardShell userKey="maryBeth" groups={GROUPS} badges={{meals:pending,board:msgPending}} maxWidth={1300} appSettings={appSettings} setAppSettings={setAppSettings} shopList={shopList} setShopList={setShopList} shopSettings={shopSettings} bills={bills} onLogout={onLogout} tab={tab} setTab={setTab}>
+    <DashboardShell userKey="maryBeth" groups={GROUPS} badges={{meals:pending,board:msgPending}} maxWidth={1300} appSettings={appSettings} setAppSettings={setAppSettings} shopList={shopList} setShopList={setShopList} shopSettings={shopSettings} bills={bills} onLogout={onLogout} onUpkeep={onUpkeep} tab={tab} setTab={setTab}>
       {S=>(<>
         {tab==="home"&&<PersonalHomeScreen currentUser="maryBeth" myTodos={todoOn?todos?.maryBeth:null} onOpenMyTodos={()=>setTab("todo")} sharedTodos={sharedTodoOn?sharedTodos:null} onOpenTodos={()=>setTab("stodo")} onOpenBills={()=>setTab("bills")} mealPlan={mealPlan} nextWeekPlan={nextWeekPlan} bills={bills||[]} chores={chores||[]} setChores={setChores} choreLog={choreLog} setChoreLog={setChoreLog} messages={messages||[]} appSettings={appSettings} events={events} setEvents={setEvents} S={S}/>}
         {tab==="cal"&&<CalendarTab events={events} setEvents={setEvents} currentUser="maryBeth" canEdit={true} S={S}/>}

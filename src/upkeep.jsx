@@ -334,7 +334,9 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
     window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);
   });
   // Laid out for 1280×720 and scaled, so a 1080p or 4K TV gets bigger type, not more empty space.
-  const k=Math.max(0.75,Math.min(size.w/1280,size.h/720));
+  // On a phone (narrow screen) it's one column that scrolls, with type sized for the hand.
+  const phone=size.w<760;
+  const k=phone?Math.max(0.8,Math.min(1.05,size.w/400)):Math.max(0.75,Math.min(size.w/1280,size.h/720));
   const f=n=>Math.round(n*k);
   // Every date a job was done, newest first (done keeps the newest, hist up to 12).
   const hist=upkeep.hist||{};
@@ -457,7 +459,7 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
       </button>
     </div>);};
   const list=(a,label)=>{const l=a==="l"?[]:sorted(a),left=l.filter(j=>j.st!=="done").length;return(
-    <div style={{...panel,flex:`${Math.max(2,Math.min(left,5))} 1 0`}}>
+    <div style={{...panel,flex:phone?"none":`${Math.max(2,Math.min(left,5))} 1 0`}}>
       <div style={sign(colorOf(a))}><span>{label}</span><span style={{fontSize:f(15),fontFamily:SANS,opacity:0.9}}>{left===0?"all done":`${left} to do`}</span></div>
       <div style={{overflowY:"auto",minHeight:0,flex:1}}>{l.length===0?<div style={{fontSize:f(18),color:SUB,padding:f(14)}}>All caught up 👍</div>:l.map(jobRow)}</div>
     </div>);};
@@ -505,7 +507,7 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
         </div>
       </div>
       {j.note&&<div style={{fontSize:f(19),color:TEXT,marginBottom:f(10),lineHeight:1.3}}>{j.note}</div>}
-      <div style={{display:"grid",gridTemplateColumns:"minmax(0,1.5fr) minmax(0,1fr)",gap:f(18),flex:1,minHeight:0}}>
+      <div style={{display:"grid",gridTemplateColumns:phone?"minmax(0,1fr)":"minmax(0,1.5fr) minmax(0,1fr)",gap:f(18),flex:1,minHeight:0}}>
         {how.steps?.length?<div>
           <div style={{fontSize:f(15),color:SUB,letterSpacing:"0.1em",marginBottom:f(6)}}>HOW TO</div>
           {(how.steps||[]).map((s,i)=><div key={i} style={{display:"flex",gap:f(10),fontSize:f(20),lineHeight:1.3,marginBottom:f(8)}}><span style={{width:f(30),height:f(30),borderRadius:"50%",background:c+"33",color:c,display:"flex",alignItems:"center",justifyContent:"center",fontSize:f(16),flexShrink:0}}>{i+1}</span><span>{s}</span></div>)}
@@ -539,11 +541,11 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
     <div style={{fontFamily:"Georgia,serif",fontSize:f(30),color:"#F6EBD3"}}>📌 Add a job</div>
     {label("WHAT NEEDS DOING")}
     <input data-first="" aria-label="Job name" value={form.t} onChange={e=>setForm({...form,t:e.target.value})} onKeyDown={e=>{if(e.key==="Enter")saveForm();}} placeholder="Like: Fix the gate latch" style={field}/>
-    <div style={{display:"grid",gridTemplateColumns:"auto minmax(0,1fr)",gap:`0 ${f(24)}px`}}>
+    <div style={{display:"grid",gridTemplateColumns:phone?"minmax(0,1fr)":"auto minmax(0,1fr)",gap:`0 ${f(24)}px`}}>
       <div>{label("WHERE")}<div style={{display:"flex",gap:f(8)}}>{choice(form.a==="y","Yard",()=>setForm({...form,a:"y"}),YARD)}{choice(form.a==="h","House",()=>setForm({...form,a:"h"}),HOUSE)}</div></div>
       <div>{label("HOW OFTEN")}<div style={{display:"flex",gap:f(8),flexWrap:"wrap"}}>{REPS.map(([v,t])=>choice(form.rep===v,t,()=>setForm({...form,rep:v})))}</div></div>
     </div>
-    <div style={{display:"grid",gridTemplateColumns:`${f(260)}px minmax(0,1fr)`,gap:`0 ${f(24)}px`}}>
+    <div style={{display:"grid",gridTemplateColumns:phone?"minmax(0,1fr)":`${f(260)}px minmax(0,1fr)`,gap:`0 ${f(24)}px`}}>
       <div>{label(form.rep==="once"?"ON":"STARTING")}<input type="date" aria-label="Date" value={form.date} onChange={e=>setForm({...form,date:e.target.value})} style={field}/></div>
       <div>{label("NOTE (OPTIONAL)")}<input aria-label="Note" value={form.note} onChange={e=>setForm({...form,note:e.target.value})} placeholder="Size, part, where it is…" style={field}/></div>
     </div>
@@ -596,7 +598,7 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
       {e.on&&!e.lawn&&<>
         {e.every&&<>{label("HOW OFTEN")}<div style={{display:"flex",gap:f(8),flexWrap:"wrap"}}>{EVERY.map(([v,t])=>choice(e.every===v,t,()=>set({every:v})))}</div></>}
         {e.onDate&&<>{label("ON")}<input type="date" aria-label="Date" value={e.onDate} onChange={x=>x.target.value&&set({onDate:x.target.value})} style={{...field,width:f(240)}}/></>}
-        {!e.onDate&&<>{label(e.every?"WHICH MONTHS":"WHICH MONTHS (IT SHOWS UP IN THE FIRST ONE OF EACH STRETCH)")}<div style={{display:"grid",gridTemplateColumns:"repeat(12,minmax(0,1fr))",gap:f(6)}}>{ALL.map(m=>choice(e.months.includes(m),MONTHS[m-1],()=>tm(m)))}</div></>}
+        {!e.onDate&&<>{label(e.every?"WHICH MONTHS":"WHICH MONTHS (IT SHOWS UP IN THE FIRST ONE OF EACH STRETCH)")}<div style={{display:"grid",gridTemplateColumns:phone?"repeat(6,minmax(0,1fr))":"repeat(12,minmax(0,1fr))",gap:f(6)}}>{ALL.map(m=>choice(e.months.includes(m),MONTHS[m-1],()=>tm(m)))}</div></>}
         {!e.every&&!e.onDate&&<>{label("STARTS AROUND THE")}<div style={{display:"flex",gap:f(8)}}>{STARTS.map(([v,t])=>choice(e.d===v,t,()=>set({d:v})))}</div></>}
       </>}
       {label("NOTE")}<input aria-label="Note" value={e.note} onChange={x=>set({note:x.target.value})} placeholder="Anything to remember about this one" style={field}/>
@@ -643,15 +645,15 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
 
   const infoPanel=()=>(<>
     <div style={{fontFamily:"Georgia,serif",fontSize:f(30),color:"#F6EBD3",marginBottom:f(10)}}>🏠 Home info</div>
-    <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1fr)",gap:f(22),overflowY:"auto",minHeight:0,flex:1}}>
+    <div style={{display:"grid",gridTemplateColumns:phone?"minmax(0,1fr)":"minmax(0,1fr) minmax(0,1fr)",gap:f(22),overflowY:"auto",minHeight:0,flex:1}}>
       {(infoEdit||info).map((g,gi)=><div key={gi}>
         <div style={{fontSize:f(15),color:SUB,letterSpacing:"0.1em",marginBottom:f(6)}}>{g.group.toUpperCase()}</div>
-        {infoEdit?<>{g.rows.map(([k,v],ri)=>{const up=(x,y)=>setInfoEdit(infoEdit.map((G,a)=>a!==gi?G:{...G,rows:G.rows.map((R,b)=>b!==ri?R:x===0?[y,R[1]]:[R[0],y])}));return(<div key={ri} style={{display:"grid",gridTemplateColumns:`${f(170)}px minmax(0,1fr) auto`,gap:f(6),padding:`${f(3)}px 0`}}>
+        {infoEdit?<>{g.rows.map(([k,v],ri)=>{const up=(x,y)=>setInfoEdit(infoEdit.map((G,a)=>a!==gi?G:{...G,rows:G.rows.map((R,b)=>b!==ri?R:x===0?[y,R[1]]:[R[0],y])}));return(<div key={ri} style={{display:"grid",gridTemplateColumns:`${f(phone?110:170)}px minmax(0,1fr) auto`,gap:f(6),padding:`${f(3)}px 0`}}>
           <input aria-label="Item" value={k} onChange={e=>up(0,e.target.value)} style={{...field,fontSize:f(16),padding:`${f(5)}px ${f(8)}px`}}/>
           <input aria-label={`${k||"Item"} details`} value={v} onChange={e=>up(1,e.target.value)} style={{...field,fontSize:f(16),padding:`${f(5)}px ${f(8)}px`}}/>
           <button aria-label={`Remove ${k}`} onClick={()=>setInfoEdit(infoEdit.map((G,a)=>a!==gi?G:{...G,rows:G.rows.filter((_,b)=>b!==ri)}))} style={{...pill,fontSize:f(14),padding:`${f(4)}px ${f(9)}px`,color:SUB}}>✕</button></div>);})}
           <button onClick={()=>setInfoEdit(infoEdit.map((G,a)=>a!==gi?G:{...G,rows:[...G.rows,["",""]]}))} style={{...pill,fontSize:f(14),padding:`${f(4)}px ${f(10)}px`,marginTop:f(4)}}>＋ Add a line</button></>
-        :g.rows.map(([k,v])=><div key={k} style={{display:"grid",gridTemplateColumns:`${f(150)}px minmax(0,1fr)`,gap:f(10),fontSize:f(19),lineHeight:1.3,padding:`${f(5)}px 0`,borderBottom:"1px solid rgba(255,255,255,0.08)"}}><span style={{color:LAWN}}>{k}</span><span style={{color:v?TEXT:SUB}}>{v||"Not filled in yet"}{k==="Humidifier pad"&&done.humidpad?.on?` Last done ${atNoon(done.humidpad.on).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})}.`:""}</span></div>)}
+        :g.rows.map(([k,v])=><div key={k} style={{display:"grid",gridTemplateColumns:`${f(phone?120:150)}px minmax(0,1fr)`,gap:f(10),fontSize:f(19),lineHeight:1.3,padding:`${f(5)}px 0`,borderBottom:"1px solid rgba(255,255,255,0.08)"}}><span style={{color:LAWN}}>{k}</span><span style={{color:v?TEXT:SUB}}>{v||"Not filled in yet"}{k==="Humidifier pad"&&done.humidpad?.on?` Last done ${atNoon(done.humidpad.on).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})}.`:""}</span></div>)}
       </div>)}
     </div>
     <div style={{display:"flex",gap:f(12),marginTop:f(12),alignItems:"center"}}>
@@ -660,22 +662,22 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
     </div>
   </>);
 
-  const LCOLS=`${f(110)}px minmax(0,1fr) ${f(100)}px ${f(150)}px ${f(160)}px ${f(120)}px`;
+  const LCOLS=phone?`${f(62)}px minmax(0,1fr) ${f(80)}px`:`${f(110)}px minmax(0,1fr) ${f(100)}px ${f(150)}px ${f(160)}px ${f(120)}px`;
   const lawnPanel=()=>(<>
     <div style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",gap:f(12),marginBottom:f(10)}}>
       <div style={{fontFamily:"Georgia,serif",fontSize:f(30),color:"#F6EBD3"}}>🌿 Lawn program, {LAWN_SEASON} season</div>
       <div style={{fontSize:f(16),color:SUB}}>{LAWN_AREA}</div>
     </div>
-    <div style={{display:"grid",gridTemplateColumns:LCOLS,gap:f(10),fontSize:f(14),color:SUB,letterSpacing:"0.08em",padding:`0 ${f(12)}px ${f(4)}px`}}><span>WHEN</span><span>WHAT GOES DOWN</span><span>N-P-K</span><span>RATE PER 1,000 SQ FT</span><span>FOR YOUR YARD</span><span style={{textAlign:"right"}}>STATUS</span></div>
+    <div style={{display:"grid",gridTemplateColumns:LCOLS,gap:f(10),fontSize:f(14),color:SUB,letterSpacing:"0.08em",padding:`0 ${f(12)}px ${f(4)}px`}}><span>WHEN</span><span>WHAT GOES DOWN</span>{phone?<span>YOUR YARD</span>:<><span>N-P-K</span><span>RATE PER 1,000 SQ FT</span><span>FOR YOUR YARD</span><span style={{textAlign:"right"}}>STATUS</span></>}</div>
     <div style={{overflowY:"auto",minHeight:0,flex:1}}>
       {lawn.map((s,i)=>{const dn=lawnDone(s),cur=lawnNow===s;return(
         <button key={s.id} data-first={i===0?"":undefined} onClick={()=>setOpen({kind:"job",id:s.id})} style={{display:"grid",gridTemplateColumns:LCOLS,gap:f(10),alignItems:"center",width:"100%",textAlign:"left",background:cur?"rgba(232,207,122,0.12)":"transparent",border:"none",borderBottom:"1px solid rgba(255,255,255,0.08)",color:TEXT,fontFamily:SANS,padding:`${f(8)}px ${f(12)}px`,cursor:"pointer",borderRadius:f(8)}}>
           <span><span style={{display:"block",fontSize:f(20),fontWeight:"bold",color:LAWN}}>{MONTHS[Number(s.start.slice(0,2))-1]}</span><span style={{fontSize:f(15),color:SUB}}>{(s.short||"").replace("Lawn step","Step")} · 1st week</span></span>
           <span><span style={{display:"block",fontSize:f(20)}}>{s.step}</span><span style={{fontSize:f(16),color:SUB}}>{s.what||s.note}</span></span>
-          <span style={{fontSize:f(19)}}>{s.npk||(s.rate?"Fungicide":"")}</span>
-          <span>{s.rate?<><span style={{display:"block",fontSize:f(20),fontWeight:"bold"}}>{s.rate} lb</span><span style={{fontSize:f(15),color:SUB}}>{s.acre} lb per acre</span></>:null}</span>
+          {!phone&&<span style={{fontSize:f(19)}}>{s.npk||(s.rate?"Fungicide":"")}</span>}
+          {!phone&&<span>{s.rate?<><span style={{display:"block",fontSize:f(20),fontWeight:"bold"}}>{s.rate} lb</span><span style={{fontSize:f(15),color:SUB}}>{s.acre} lb per acre</span></>:null}</span>}
           <span>{s.yard?<><span style={{display:"block",fontSize:f(20),fontWeight:"bold",color:LAWN}}>{s.yard} lb</span><span style={{fontSize:f(15),color:SUB}}>{s.bags} bags of {s.bag} lb</span></>:null}</span>
-          <span style={{textAlign:"right",fontSize:f(17),color:dn?LAWN:cur?LATE:SUB}}>{dn?`✓ ${atNoon(done[s.id].on).toLocaleDateString("en-US",{month:"short",day:"numeric"})}`:cur?"Due now":"Coming up"}</span>
+          {!phone&&<span style={{textAlign:"right",fontSize:f(17),color:dn?LAWN:cur?LATE:SUB}}>{dn?`✓ ${atNoon(done[s.id].on).toLocaleDateString("en-US",{month:"short",day:"numeric"})}`:cur?"Due now":"Coming up"}</span>}
         </button>);})}
     </div>
     <div style={{display:"flex",gap:f(12),marginTop:f(12),alignItems:"center"}}>
@@ -687,30 +689,30 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
     </div>
   </>);
 
-  return(<div ref={rootRef} className="upkeep-tv" style={{height:size.h,fontFamily:SANS,color:TEXT,padding:`${f(16)}px ${f(28)}px`,boxSizing:"border-box",display:"flex",flexDirection:"column",gap:f(10),overflow:"hidden",position:"relative",
+  return(<div ref={rootRef} className="upkeep-tv" style={{...(phone?{minHeight:size.h}:{height:size.h,overflow:"hidden"}),fontFamily:SANS,color:TEXT,padding:phone?`${f(10)}px ${f(10)}px ${f(16)}px`:`${f(16)}px ${f(28)}px`,boxSizing:"border-box",display:"flex",flexDirection:"column",gap:f(10),position:"relative",
       background:"radial-gradient(ellipse at 50% 40%,rgba(0,0,0,0) 35%,rgba(0,0,0,0.55) 100%),repeating-linear-gradient(90deg,#1c3220 0 160px,#21391f 160px 320px)"}}>
     <style>{`.upkeep-tv button:focus{outline:${f(4)}px solid ${FOCUS};outline-offset:${f(2)}px;box-shadow:0 0 ${f(18)}px ${FOCUS}88}.upkeep-tv button[data-open]:focus{background:rgba(255,224,138,0.12)}.upkeep-tv ::-webkit-scrollbar{width:${f(6)}px}.upkeep-tv ::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.15);border-radius:4px}`}</style>
-    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:f(16),flexShrink:0}}>
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:f(phone?8:16),flexShrink:0,flexWrap:phone?"wrap":"nowrap"}}>
       <div style={{...sign(LAWN),borderRadius:f(10),borderBottom:"none",boxShadow:"0 4px 10px rgba(0,0,0,0.4)",padding:`${f(6)}px ${f(18)}px`,flexDirection:"column",gap:0,alignItems:"flex-start"}}>
         <div style={{fontSize:f(28),lineHeight:1.05}}>Home &amp; Yard</div>
         <div style={{fontSize:f(15),fontFamily:SANS,opacity:0.9}}>{openCount===0?"All caught up":`${openCount} to do in ${MONTHS[now.getMonth()]}${lateCount?` · ${lateCount} past due`:""}`}</div>
       </div>
-      <div style={{textAlign:"center"}}>
-        <div style={{fontSize:f(40),fontWeight:"bold",lineHeight:1,fontVariantNumeric:"tabular-nums",textShadow:"0 2px 6px rgba(0,0,0,0.6)"}}>{now.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}</div>
+      <div style={{textAlign:"center",...(phone?{order:-1,width:"100%",display:"flex",alignItems:"baseline",justifyContent:"space-between"}:{})}}>
+        <div style={{fontSize:f(phone?26:40),fontWeight:"bold",lineHeight:1,fontVariantNumeric:"tabular-nums",textShadow:"0 2px 6px rgba(0,0,0,0.6)"}}>{now.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}</div>
         <div style={{fontSize:f(17),color:"#F6EBD3",marginTop:f(3)}}>{now.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"})}</div>
       </div>
-      <div style={{display:"flex",alignItems:"center",gap:f(12)}}>
+      <div style={{display:"flex",alignItems:"center",gap:f(12),...(phone?{flexWrap:"wrap",width:"100%"}:{})}}>
         {wx?.current&&<div style={{...panel,flexDirection:"row",alignItems:"center",gap:f(12),padding:`${f(6)}px ${f(14)}px`}}>
           <span style={{fontSize:f(40)}}>{wx.current.icon}</span>
           <div><div style={{fontSize:f(32),fontWeight:"bold",lineHeight:1}}>{wx.current.temp}°</div><div style={{fontSize:f(14),color:SUB}}>{t0?`${t0.hi}° / ${t0.lo}°`:wx.current.desc}</div></div>
           {t0&&<div style={{fontSize:f(15),color:yardDay?YARD:SUB,maxWidth:f(120),lineHeight:1.2}}>{yardDay?"Good day for yard work":"Not much of a yard day"}</div>}
         </div>}
-        <div style={{display:"grid",gridTemplateColumns:"auto auto auto",gap:f(6),alignSelf:"flex-start"}}><button onClick={startLog} style={{...pill,fontSize:f(14),fontWeight:"bold",padding:`${f(6)}px ${f(12)}px`,color:TEXT,background:LAWN+"2E",border:`${f(2)}px solid ${LAWN}`}}>✓ Log a job</button><button onClick={startAdd} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:TEXT}}>＋ Add a job</button><button onClick={startReview} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:TEXT}}>📋 Review jobs</button><button aria-label="Home info" onClick={()=>show({kind:"info"})} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:TEXT}}>🏠 Home info</button><button onClick={onExit} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:SUB}}>✕ Exit</button></div>
+        <div style={{display:"grid",gridTemplateColumns:phone?"repeat(3,minmax(0,1fr))":"auto auto auto",gap:f(6),alignSelf:"flex-start",...(phone?{width:"100%"}:{})}}><button onClick={startLog} style={{...pill,fontSize:f(14),fontWeight:"bold",padding:`${f(6)}px ${f(12)}px`,color:TEXT,background:LAWN+"2E",border:`${f(2)}px solid ${LAWN}`}}>✓ Log a job</button><button onClick={startAdd} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:TEXT}}>＋ Add a job</button><button onClick={startReview} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:TEXT}}>📋 Review jobs</button><button aria-label="Home info" onClick={()=>show({kind:"info"})} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:TEXT}}>🏠 Home info</button><button onClick={onExit} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:SUB}}>✕ Exit</button></div>
       </div>
     </div>
     {heads.length>0&&<div style={{flexShrink:0,fontSize:f(17),color:"#CFE6FF",background:"rgba(120,170,230,0.15)",border:"1px solid rgba(120,170,230,0.35)",borderRadius:f(10),padding:`${f(5)}px ${f(14)}px`}}>⚠ {heads[0]}</div>}
-    <div style={{display:"grid",gridTemplateColumns:"repeat(7,minmax(0,1fr))",gap:f(8),flexShrink:0,height:f(168)}}>
-      {week.map((d,i)=>{const iso=localISO(d),w=wxBy[iso],l=(evs[iso]||[]).sort((a,b)=>pri[a.st]-pri[b.st]),shown=l.length>3?l.slice(0,2):l;return(
+    <div style={{display:"grid",gridTemplateColumns:phone?"minmax(0,1fr)":"repeat(7,minmax(0,1fr))",gap:f(phone?6:8),flexShrink:0,height:phone?"auto":f(168)}}>
+      {week.map((d,i)=>{if(phone&&i>0&&!(evs[localISO(d)]||[]).length)return null;const iso=localISO(d),w=wxBy[iso],l=(evs[iso]||[]).sort((a,b)=>pri[a.st]-pri[b.st]),shown=!phone&&l.length>3?l.slice(0,2):l;return(
         <div key={iso} style={{...panel,padding:f(8),gap:f(4),border:`${i===0?f(2):1}px solid ${i===0?LAWN:"rgba(255,255,255,0.09)"}`}}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline"}}>
             <span style={{fontSize:f(17),fontWeight:"bold",color:i===0?LAWN:"#F6EBD3"}}>{i===0?"Today":d.toLocaleDateString("en-US",{weekday:"short"})}</span>
@@ -723,7 +725,7 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
           </div>
         </div>);})}
     </div>
-    <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1fr) minmax(0,0.85fr)",gap:f(12),flex:"1 1 auto",minHeight:0}}>
+    <div style={{display:"grid",gridTemplateColumns:phone?"minmax(0,1fr)":"minmax(0,1fr) minmax(0,1fr) minmax(0,0.85fr)",gap:f(12),flex:phone?"none":"1 1 auto",minHeight:0}}>
       <div style={{display:"flex",flexDirection:"column",minHeight:0}}>{list("y","Yard this month")}</div>
       <div style={{display:"flex",flexDirection:"column",minHeight:0}}>{list("h","House this month")}</div>
       <div style={{...panel}}>
@@ -743,15 +745,15 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
         </div>
       </div>
     </div>
-    <div style={{display:"grid",gridTemplateColumns:"repeat(12,minmax(0,1fr))",gap:f(5),flexShrink:0}}>
+    <div style={{display:"grid",gridTemplateColumns:phone?"repeat(4,minmax(0,1fr))":"repeat(12,minmax(0,1fr))",gap:f(5),flexShrink:0}}>
       {MONTHS.map((m,i)=>{const cur=i===now.getMonth();const starts=jobs.filter(j=>!j.every&&!j.on&&j.months.length<12&&runStart(j.months,i+1));const ls=lawn.filter(s=>Number(s.start.slice(0,2))===i+1);return(
         <button key={m} onClick={()=>show({kind:"month",off:(i-now.getMonth()+12)%12})} aria-label={`Show ${m} on the calendar`} style={{background:cur?"rgba(232,207,122,0.2)":"rgba(12,20,12,0.85)",border:`${cur?2:1}px solid ${cur?LAWN:"rgba(255,255,255,0.1)"}`,borderRadius:f(8),padding:`${f(4)}px ${f(6)}px`,height:f(54),textAlign:"left",fontFamily:SANS,cursor:"pointer",display:"flex",flexDirection:"column",minWidth:0,overflow:"hidden",color:TEXT}}>
           <div style={{fontSize:f(15),color:cur?LAWN:"#F6EBD3",fontWeight:"bold",letterSpacing:"0.06em"}}>{m.toUpperCase()}</div>
           <div style={{fontSize:f(12),color:SUB,whiteSpace:"nowrap"}}>{starts.length} job{starts.length===1?"":"s"}{ls.length?<span style={{color:LAWN}}> · 🌿{ls.length}</span>:""}</div>
         </button>);})}
     </div>
-    {open&&<div style={{position:"absolute",inset:0,background:"rgba(0,0,0,0.6)",display:"flex",alignItems:"center",justifyContent:"center",padding:f(open.kind==="month"?20:40)}}>
-      <div ref={panelRef} role="dialog" aria-label={open.kind==="month"?"Month calendar":open.kind==="lawn"?"Lawn program":open.kind==="info"?"Home info":open.kind==="add"?"Add a job":open.kind==="log"?"Log a job":open.kind==="edit"?"Edit a job":open.kind==="review"?"Review jobs":open.kind==="day"?"Day list":"Job details"} style={{...panel,background:"rgba(16,26,16,0.97)",padding:f(22),width:"100%",maxWidth:open.kind==="month"?"none":open.kind==="lawn"?f(1220):f(980),height:open.kind==="month"?"100%":"auto",maxHeight:"100%",border:`1px solid rgba(255,255,255,0.15)`}}>
+    {open&&<div style={{position:phone?"fixed":"absolute",inset:0,zIndex:50,background:"rgba(0,0,0,0.6)",display:"flex",alignItems:"center",justifyContent:"center",padding:phone?f(6):f(open.kind==="month"?20:40)}}>
+      <div ref={panelRef} role="dialog" aria-label={open.kind==="month"?"Month calendar":open.kind==="lawn"?"Lawn program":open.kind==="info"?"Home info":open.kind==="add"?"Add a job":open.kind==="log"?"Log a job":open.kind==="edit"?"Edit a job":open.kind==="review"?"Review jobs":open.kind==="day"?"Day list":"Job details"} style={{...panel,background:"rgba(16,26,16,0.97)",padding:f(phone?12:22),width:"100%",maxWidth:open.kind==="month"?"none":open.kind==="lawn"?f(1220):f(980),height:open.kind==="month"?"100%":"auto",maxHeight:"100%",...(phone&&open.kind!=="month"?{overflowY:"auto"}:{}),border:`1px solid rgba(255,255,255,0.15)`}}>
         {open.kind==="month"?<>{monthGrid(open.off)}<div style={{display:"flex",justifyContent:"flex-end",marginTop:f(10)}}><button onClick={close} style={pill}>Close</button></div></>:open.kind==="lawn"?lawnPanel():open.kind==="info"?infoPanel():open.kind==="add"?addPanel():open.kind==="log"?logPanel():open.kind==="edit"?editPanel():open.kind==="review"?reviewPanel(open.i):open.kind==="day"?dayPanel(open.iso):jobPanel(open.id)}
       </div>
     </div>}

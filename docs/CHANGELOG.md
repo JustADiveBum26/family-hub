@@ -8,6 +8,15 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v98 — Home & Yard: phone view, and it opens while signed in
+- **Phone:** under 760px wide the page is one column that scrolls: header
+  buttons in a grid, only days with jobs in the week list, the Yard, House and
+  Lawn lists stacked, months in a 4 x 3 grid. Popups fill the screen and scroll;
+  the lawn table keeps When, What and Your yard.
+- **Signed in:** Brad's and Mary Beth's dashboards have a 🏡 button next to 🛒
+  that opens Home & Yard; ✕ Exit goes back to the dashboard. `#upkeep` now opens
+  whether or not someone is signed in.
+
 ## v97 — Home & Yard: edit jobs, review mode, history, Home info edits
 - **Edit any job:** "✏️ Edit" in a job's details. Turn it off, change how often,
   which months, the start day, or add a note. "↺ Back to the original" undoes it.

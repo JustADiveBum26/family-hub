@@ -31,7 +31,8 @@ body. Read recent ones before assuming something is undocumented.
   display. Has its own style object (`tvS`) built on `makeS("dark",1)` — do
   not hand-fork styles here again, it drifted out of sync once before (v60).
 - `src/upkeep.jsx` — `#upkeep` Home & Yard kiosk for the garage TV (opened from
-  the public home screen, signed out). Built-in jobs live in `UPKEEP_JOBS`
+  the public home screen, or the 🏡 button on Brad's and Mary Beth's dashboards).
+  Under 760px wide (`phone`) it switches to one scrolling column. Built-in jobs live in `UPKEEP_JOBS`
   (`every` = repeats every N days, `sat` = lands on the weekend, otherwise
   `months` + `d` = a seasonal window), with a how-to in `HOW` and an icon in
   `ICON` for each. `LAWN_PLAN` is the neighbor's 5-step lawn sheet, `HOME_INFO`

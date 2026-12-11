@@ -136,6 +136,34 @@ for (const vp of TVS) {
   });
 }
 
+test.describe(`home and yard phone ${tag(PHONE)}`, () => {
+  test.use({ viewport: PHONE, hasTouch: true, isMobile: true });
+  test("Home & Yard is one column on a phone and its popups fit", async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.goto("./#upkeep");
+    await expect(page.getByText("Yard this month")).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    const yard = await page.getByText("Yard this month").boundingBox();
+    const house = await page.getByText("House this month").boundingBox();
+    expect(house.y, "House list should sit under the Yard list on a phone").toBeGreaterThan(yard.y + yard.height);
+    await shot(page, `upkeep-phone-${tag(PHONE)}`);
+    await page.getByRole("button", { name: "✓ Log a job" }).click();
+    const logger = page.getByRole("dialog", { name: "Log a job" });
+    await expect(logger).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Home info" }).click();
+    await expect(page.getByRole("dialog", { name: "Home info" })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await page.keyboard.press("Escape");
+    await page.locator("button[data-open]").first().click();
+    await expect(page.getByRole("dialog", { name: "Job details" }).getByText("HOW TO")).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await shot(page, `upkeep-phone-job-${tag(PHONE)}`);
+    expect(errors).toEqual([]);
+  });
+});
+
 for (const vp of TVS) {
   test.describe(`home and yard ${tag(vp)}`, () => {
     test.use({ viewport: vp });
