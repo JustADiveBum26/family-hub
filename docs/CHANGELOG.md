@@ -8,6 +8,11 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v96 — notes: Home & Yard in CLAUDE.md
+Added `src/upkeep.jsx` to the file map (job fields, the `fp2:upkeep` data shape,
+what stays out of the public repo) and the offline-test preview build. No app
+changes.
+
 ## v95 — Home & Yard: Log a job
 New "✓ Log a job" button at the top of Home & Yard. Tap one or more jobs you did,
 pick Today, Yesterday, 2 days ago or a date, and they're marked done on that day,

@@ -30,6 +30,16 @@ body. Read recent ones before assuming something is undocumented.
 - `src/tv.jsx` — `#tv` kiosk mode: read-only, big-type, auto-refreshing wall
   display. Has its own style object (`tvS`) built on `makeS("dark",1)` — do
   not hand-fork styles here again, it drifted out of sync once before (v60).
+- `src/upkeep.jsx` — `#upkeep` Home & Yard kiosk for the garage TV (opened from
+  the public home screen, signed out). Built-in jobs live in `UPKEEP_JOBS`
+  (`every` = repeats every N days, `sat` = lands on the weekend, otherwise
+  `months` + `d` = a seasonal window), with a how-to in `HOW` and an icon in
+  `ICON` for each. `LAWN_PLAN` is the neighbor's 5-step lawn sheet, `HOME_INFO`
+  the part sizes and models. Saved state is one Firestore key, `fp2:upkeep`:
+  `{done:{id:{on,prev}}, snooze:{id:iso}, custom:[jobs added in the app], lawn}`.
+  "Log a job" writes `done` with a past date; the next due date counts from it.
+  Keep the street address, the neighbor's name/contact and costs out of this
+  file: the repo is public.
 - `scripts/backup-firestore.js` — pre-deploy Firestore snapshot script.
 - `scripts/send-reminders.js` + `reminder-digest.js` — morning reminder email
   for due to-dos and bills. Runs from the private backups repo on a schedule;
@@ -77,7 +87,10 @@ body. Read recent ones before assuming something is undocumented.
   push to `main` — backs up Firestore to a private `family-hub-backups`
   repo, then `vite build`, then publishes `dist/` to GitHub Pages. There
   is **no PR preview environment**.
-- No live preview link is possible via Artifacts — the Artifact sandbox
+- Exception: `npx vite build --mode offline-test --base ./ --outDir <dir>` builds
+  a copy with no Firebase that does load in an Artifact. Fine for showing a
+  screen like Home & Yard; nothing it saves is real.
+- Otherwise no live preview link is possible via Artifacts — the Artifact sandbox
   blocks the network calls this app needs (Firestore/Auth), so a
   Firebase-backed app never actually loads there.
 - A local-dev-server-plus-tunnel (`npx localtunnel --port <port>`) can give
