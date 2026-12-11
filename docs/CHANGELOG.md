@@ -8,6 +8,17 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v100 — Home & Yard jobs in the morning email
+- New "Home & Yard this week" section in the morning email: the jobs left from
+  today through the next 6 days (up to 8, then "And N more"), with Today or the
+  weekday, "Past due" or "Lawn program" where it fits. It follows his edits,
+  turned-off jobs, added jobs, done dates and snoozes. It only lists them when
+  an email is going out anyway; it never sends one by itself, and it's left
+  out until `fp2:upkeep` exists.
+- The job list and scheduling moved out of `src/upkeep.jsx` into
+  `src/upkeepJobs.js` (no React) so the email script can run it in plain Node.
+  `upkeepState()` builds his jobs from saved data; `upkeepWeek()` lists the week.
+
 ## v99 — Home & Yard: shopping list and weather tips
 - **🛒 Add to the list:** jobs with things you buy (filters, the humidifier pad,
   caulk, deck stain, mulch, wasp spray, each lawn step's product and bag count)

@@ -2,12 +2,14 @@
 // Pure (no network, no sending) so tests/reminders.spec.js can cover it.
 import { D, DAYS, USERS, billPaid, canShowChoreRow, daysUntil, fmt, localISO, normalizeWeek, shortDate, sortOpenTodos, weekKeyOf } from "../src/constants.js";
 import { displayTitle, eventsOnDay, fmtTime } from "../src/eventUtils.js";
+import { upkeepWeek } from "../src/upkeepJobs.js";
 
 const APP_URL = "https://justadivebum26.github.io/family-hub/";
 const PARENTS = [{ key: "brad", label: "Brad" }, { key: "maryBeth", label: "Mary Beth" }];
 const KIDS = USERS.filter(u => !PARENTS.some(p => p.key === u.key));
 const NAMES = Object.fromEntries([["family", "Family"], ...USERS.map(u => [u.key, u.label])]);
 const PAST_DUE_LIMIT = 8;
+const UPKEEP_LIMIT = 8;
 
 const longDate = iso => new Date(iso + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12);
@@ -97,6 +99,21 @@ function choreRows(data, settings, people, today) {
   });
 }
 
+// Home & Yard jobs left this week, the same ones the garage TV shows. Listed
+// whenever an email goes out, but they never send one on their own.
+function upkeepRows(data, today) {
+  if (!data["fp2:upkeep"]) return [];
+  const todayIso = localISO(today);
+  const jobs = upkeepWeek(data["fp2:upkeep"], today);
+  const rows = jobs.slice(0, UPKEEP_LIMIT).map(j => ({
+    lead: j.date === todayIso ? "Today" : new Date(j.date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short" }),
+    title: j.title,
+    meta: j.st === "late" ? "Past due" : j.st === "lawn" ? "Lawn program" : "",
+  }));
+  const more = jobs.length - UPKEEP_LIMIT;
+  return more > 0 ? [...rows, { title: `And ${more} more on Home & Yard` }] : rows;
+}
+
 const celebrationRows = (events, today) => [2, 3, 4, 5, 6, 7].flatMap(n => {
   const key = localISO(addDays(today, n));
   return eventsOnDay(events, key).filter(ev => ev.category === "birthday" || ev.category === "anniversary")
@@ -146,6 +163,7 @@ function compose(data, people, today, force) {
     { title: "Due tomorrow", rows: items.filter(i => i.dl === 1).map(i => dueRow(i)) },
     { title: "Tomorrow", rows: [...tomorrowEvents, ...(nextDinner ? [{ lead: "Dinner", title: nextDinner }] : [])] },
     { title: "Coming up this week", rows: week },
+    { title: "Home & Yard this week", rows: upkeepRows(data, today) },
     { title: "Past due", tone: "late", rows: [...past.slice(0, PAST_DUE_LIMIT).map(i => dueRow(i, true)), ...(hidden > 0 ? [{ title: `And ${hidden} more in Family Hub` }] : [])] },
   ].filter(s => s.rows.length);
 

@@ -30,11 +30,14 @@ body. Read recent ones before assuming something is undocumented.
 - `src/tv.jsx` — `#tv` kiosk mode: read-only, big-type, auto-refreshing wall
   display. Has its own style object (`tvS`) built on `makeS("dark",1)` — do
   not hand-fork styles here again, it drifted out of sync once before (v60).
+- `src/upkeepJobs.js` — Home & Yard job data and scheduling with no React
+  (`UPKEEP_JOBS`, `LAWN_PLAN`, `HOW`, `BUY`, `monthEvents`, `jobState`,
+  `upkeepState`, `upkeepWeek`), shared by the page and the morning email.
 - `src/upkeep.jsx` — `#upkeep` Home & Yard kiosk for the garage TV (opened from
   the public home screen, or the 🏡 button on Brad's and Mary Beth's dashboards).
   Under 760px wide (`phone`) it switches to one scrolling column. `BUY` lists what
   a job uses up (for the shopping-list button, via the `addShop` prop from App);
-  `WXKIND` says which forecast tip a job gets. Built-in jobs live in `UPKEEP_JOBS`
+  `WXKIND` says which forecast tip a job gets. Built-in jobs live in `UPKEEP_JOBS` (upkeepJobs.js)
   (`every` = repeats every N days, `sat` = lands on the weekend, otherwise
   `months` + `d` = a seasonal window), with a how-to in `HOW` and an icon in
   `ICON` for each. `LAWN_PLAN` is the neighbor's 5-step lawn sheet, `HOME_INFO`
@@ -47,11 +50,11 @@ body. Read recent ones before assuming something is undocumented.
   he edits Home info in the app. "Log a job" and the history list in a job's
   details write `done` and `hist`; the next due date counts from the newest.
   Weekend (`sat`) jobs: Saturday or Sunday both count, so Sunday isn't late.
-  Keep the street address, the neighbor's name/contact and costs out of this
-  file: the repo is public.
+  Keep the street address, the neighbor's name/contact and costs out of these
+  files: the repo is public.
 - `scripts/backup-firestore.js` — pre-deploy Firestore snapshot script.
 - `scripts/send-reminders.js` + `reminder-digest.js` — morning reminder email
-  for due to-dos and bills. Runs from the private backups repo on a schedule;
+  for due to-dos and bills, plus this week's Home & Yard jobs. Runs from the private backups repo on a schedule;
   `scripts/reminders-workflow.yml` is the source copy of that workflow. It
   checks out this repo's `main`, so pushed changes take effect next run.
 

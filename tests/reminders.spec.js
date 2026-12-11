@@ -177,3 +177,16 @@ test("everything typed by a person is escaped in the HTML", () => {
     expect(html).toContain(`&lt;img src=x onerror=${name}&gt;&quot;&amp;&#39;`);
   }
 });
+
+test("Home & Yard jobs for the week are listed but never send an email on their own", () => {
+  const up = { "fp2:upkeep": { done: { filter: { on: "2026-12-01" } }, edits: { pipes: { off: true } } } };
+  expect(buildEmails(data(up), wed, house)).toEqual([]);
+  const mail = buildEmails(data({ ...up, ...trigger("2026-12-09") }), wed, house)[0];
+  const yard = section(mail, "HOME & YARD THIS WEEK");
+  expect(yard).toContain("Today: Test the smoke and CO alarms");
+  expect(yard).toContain("Sat: Mulch-mow or rake the leaves");
+  expect(yard).not.toContain("HVAC filter");
+  expect(yard).not.toContain("Insulate pipes");
+  expect(mail.html).toContain("Home &amp; Yard this week");
+  expect(section(buildEmails(data(trigger("2026-12-09")), wed, house)[0], "HOME & YARD THIS WEEK")).toBe("");
+});
