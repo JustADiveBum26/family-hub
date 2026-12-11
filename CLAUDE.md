@@ -86,9 +86,11 @@ body. Read recent ones before assuming something is undocumented.
 
 ## Working with another AI assistant (Duet)
 
-Brad also uses Google's Duet on this same repo, mostly for side projects like
-the Home & Yard display (`src/upkeep.jsx`, `#upkeep`). Both assistants push to
-`main`, so:
+Brad also uses Claude Duet (Anthropic's chief-of-staff app, also Claude, not
+Google's Duet) on this same repo, mostly for side projects like the Home & Yard
+display (`src/upkeep.jsx`, `src/upkeepJobs.js`, `#upkeep`). Duet works from this
+GitHub repo on `main` and reads this file, so this section is the shared rulebook
+for both. Both assistants push to `main`, so:
 
 - Before starting, `git pull origin main` and skim `git log -10` and
   `docs/CHANGELOG.md` for what the other assistant just did.
@@ -98,6 +100,8 @@ the Home & Yard display (`src/upkeep.jsx`, `#upkeep`). Both assistants push to
   your commit and CHANGELOG entry (this happened once: v92).
 - Stay in your own files where you can. Shared hotspots that conflict:
   `src/constants.js`, `docs/CHANGELOG.md`, `tests/layout.spec.js`.
+- Docs-only commits (like this file) use a `docs:` subject and leave
+  `APP_VERSION` alone.
 - Keep this file and commit bodies as the shared notes. Don't leave decisions
   only in a chat. This repo lives on GitHub, not Drive.
 
