@@ -8,6 +8,18 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v99 — Home & Yard: shopping list and weather tips
+- **🛒 Add to the list:** jobs with things you buy (filters, the humidifier pad,
+  caulk, deck stain, mulch, wasp spray, each lawn step's product and bag count)
+  get a button in their details that adds them to the Family Hub shopping list,
+  noted "For: <job>". It skips anything already on the list. `BUY` in
+  upkeep.jsx holds the items; tools you own are left out on purpose.
+- **☁ Weather tips:** from the 7-day forecast, on the job row and in its details,
+  only when the weather changes the plan: rain today for yard work (and the
+  next dry day), the first two dry days above 50° for stain, paint and caulk,
+  rain that waters in a lawn step or seed (or heavy rain to wait out), rain
+  that can replace watering, and a freeze to beat. `WXKIND` maps jobs to tips.
+
 ## v98 — Home & Yard: phone view, and it opens while signed in
 - **Phone:** under 760px wide the page is one column that scrolls: header
   buttons in a grid, only days with jobs in the week list, the Yard, House and

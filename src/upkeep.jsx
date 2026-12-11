@@ -233,6 +233,16 @@ const HOW={
 const LAWN_HOW={need:"Spreader, the bag for this step",steps:["Use the bag's spreader setting for this step's rate","Go around the edges first, then back and forth","Sweep any granules off the driveway into the grass"]};
 // For a step that has its own tips (the 5-step plan), use them.
 const lawnHow=s=>s?.how?{need:`Spreader, ${s.yard} lb of ${s.step} (${s.bags} bags of ${s.bag} lb), broom`,steps:s.how}:LAWN_HOW;
+// Things you buy and run out of, for the one-tap "Add to shopping list". Tools you own are left out.
+const BUY={mowerready:["Mower oil","Spark plug","Mower air filter"],hoseon:["Hose washers"],mulch:["Mulch"],fallseed:["Tall fescue seed"],bulbs:["Spring bulbs"],hoseoff:["Faucet covers"],
+  mowerwinter:["Fuel stabilizer","Mower oil"],snowready:["Ice melt"],fence:["Spare pickets","Post mix"],filter:["Furnace filter 16 x 25 x 1"],humidpad:["Aprilaire #35 water panel"],
+  dryer:["Dryer vent brush kit"],bathcaulk:["Bathroom caulk"],seams:["Exterior caulk"],screens:["Screen patch kit"],wash:["Siding cleaner"],deckseal:["Deck cleaner","Deck stain"],
+  outlights:["Outdoor light bulbs"],wasps:["Wasp spray"],acdrain:["White vinegar"],garagedoor:["Garage door lube"],trimpaint:["Exterior caulk","Exterior paint"],
+  weatherstrip:["Weatherstripping","Door sweep"],heatservice:["Furnace filter 16 x 25 x 1"],mice:["Steel wool"],batteries:["Smoke alarm batteries"],pipes:["Foam pipe insulation"],
+  leaves:["Yard waste bags"],beds:["Yard waste bags"],gardenclean:["Yard waste bags"]};
+// Which forecast matters for a job: cut = needs a dry day, seal = two dry days above 50°, feed/seed = rain helps, water = skip if rain, freeze = beat the cold.
+const WXKIND={mow:"cut",trim:"cut",leaves:"cut",weedbeds:"cut",mulch:"cut",shrubs:"cut",branches:"cut",gardenclean:"cut",patio:"cut",porch:"cut",windows:"cut",gutspring:"cut",gutfall:"cut",gutoct:"cut",
+  deckseal:"seal",wash:"seal",trimpaint:"seal",seams:"seal",fallseed:"seed",bulbs:"seed",treeplant:"seed",water:"water",hoseoff:"freeze",pipes:"freeze",mowerwinter:"freeze",snowready:"freeze"};
 const ICON={fence:"🪵",trees:"🌳",treesfall:"🌳",porch:"🧹",chimney:"🧱",gutoct:"🍂",mow:"🚜",trim:"✂️",weedbeds:"🌱",water:"💧",deadhead:"🌸",leaves:"🍂",gardenplan:"📝",prune:"🪚",grasses:"🌾",mowerready:"🔧",beds:"🧹",plantcool:"🥬",divide:"🪴",hoseon:"🚰",mulch:"🪵",plantwarm:"🍅",branches:"🌳",shrubs:"✂️",mowerblade:"🔧",grubs:"🐛",fallveg:"🥬",fallseed:"🌱",treeplant:"🌳",dividefall:"🪴",gardenclean:"🧹",bulbs:"🌷",hoseoff:"🚰",patio:"🪑",mowerwinter:"🚜",snowready:"❄️",burn:"🔥",filter:"🌀",humidpad:"💦",alarms:"🚨",gfci:"🔌",downspouts:"🌧️",hood:"🍳",lightsdown:"🎄",dryer:"👕",attic:"🔦",quotes:"📋",bathcaulk:"🛁",waterheater:"🔥",sump:"🪣",roof:"🏠",cracks:"🔍",garage:"🧰",humidoff:"💦",seams:"🔫",acservice:"❄️",deckcheck:"🪵",gutspring:"🍃",screens:"🪟",wash:"💦",grill:"🍖",windows:"🪟",deckseal:"🪵",outlights:"💡",wasps:"🐝",acdrain:"💧",garagedoor:"🚪",trimpaint:"🖌️",sidingcheck:"🔍",weatherstrip:"🚪",heatservice:"🔥",humidon:"💦",fans:"🌀",mice:"🐭",batteries:"🔋",lightsup:"🎄",gutfall:"🍂",pipes:"🧊"};
 
 // "MM-DD" strings, as the lawn program's dates are given.
@@ -299,7 +309,7 @@ function moveFocus(scope,key){
   return true;
 }
 
-function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
+function UpkeepDisplay({upkeep,setUpkeep,save,onExit,shopList,addShop}){
   const [now,setNow]=useState(new Date());
   const [wx,setWx]=useState(null);
   const [open,setOpen]=useState(null); // {kind:"job"|"month"|"day"|"lawn"|"info"|"add",...}; back = the popup to return to
@@ -430,6 +440,16 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
   const wet=days.slice(0,3).find(d=>d.rain>=60);
   if(wet)heads.push(`Rain likely ${wet.day} (${wet.rain}%). Good time to watch the downspouts.`);
 
+  // A one-line weather tip for a job that's due, from the 7-day forecast. Null when the weather doesn't change anything.
+  const wxHint=j=>{if(!days.length||j.st==="done")return null;const k=j.a==="l"?"feed":WXKIND[j.id];if(!k)return null;
+    const D=days.slice(0,7),wet=d=>(d.rain??0)>=50,dry=d=>(d.rain??0)<30,nm=d=>d===D[0]?"today":d.day;
+    if(k==="cut"){if(!wet(D[0]))return null;const n=D.slice(1).find(dry);return`Rain likely today${n?`. ${n.day} looks dry.`:"."}`;}
+    if(k==="seal"){const i=D.findIndex((d,x)=>D[x+1]&&dry(d)&&dry(D[x+1])&&d.hi>=50&&D[x+1].hi>=50);return i<0?"It needs 2 dry days above 50°, and the forecast has none yet.":`Good window: ${nm(D[i])} and ${D[i+1].day}, dry and above 50°.`;}
+    if(k==="feed"||k==="seed"){const r=D.slice(1,5).find(d=>(d.rain??0)>=40);if(!r)return null;return(r.rain??0)>=85?`Heavy rain ${r.day} (${r.rain}%) could wash it away. Wait until after.`:`Rain ${r.day} (${r.rain}%) will water it in, so do it before then.`;}
+    if(k==="water"){const r=D.slice(0,3).find(wet);return r?`Rain likely ${nm(r)} (${r.rain}%), so you may be able to skip it.`:null;}
+    if(k==="freeze"){const c=D.slice(0,5).find(d=>d.lo<=32);return c?`Freezing ${c===D[0]?"tonight":`${c.day} night`} (${c.lo}°). Do it before then.`:null;}
+    return null;};
+
   // The next 7 days, with whatever lands on each.
   const week=Array.from({length:7},(_,i)=>addDays(atNoon(today),i));
   const evs={};[...new Set(week.map(d=>`${d.getFullYear()}-${d.getMonth()+1}`))].forEach(ym=>{const[y,m]=ym.split("-").map(Number);Object.assign(evs,monthEvents(y,m,done,lawn,now,snooze,jobs));});
@@ -454,6 +474,7 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
         <span style={{flex:1,minWidth:0}}>
           <span style={{display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical",overflow:"hidden",fontSize:f(19),lineHeight:1.15,textDecoration:isDone?"line-through":"none"}}>{j.t}</span>
           {late&&!isDone&&<span style={{display:"block",fontSize:f(14),color:LATE}}>{j.a==="l"?"Past its week":"Last month for this one"}</span>}
+          {wxHint(j)&&<span style={{display:"block",fontSize:f(14),color:"#CFE6FF",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>☁ {wxHint(j)}</span>}
         </span>
         <span style={{fontSize:f(20),color:SUB,flexShrink:0}}>›</span>
       </button>
@@ -496,6 +517,9 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
   };
 
   const whenText=j=>j.a==="l"?`${mdLabel(j.lawnStep.start)}${j.lawnStep.end?` to ${mdLabel(j.lawnStep.end)}`:""}`:j.every?`Every ${j.every%30===0?`${j.every/30} month${j.every===30?"":"s"}`:j.every%7===0?`${j.every/7===1?"week":`${j.every/7} weeks`}`:j.every===365?"year":`${j.every} days`}`.replace("Every 12 months","Once a year").replace("Every year","Once a year")+(j.months&&j.months.length<12?`, ${monthsLabel(j.months)}`:""):j.on?`Due ${atNoon(j.on).toLocaleDateString("en-US",{month:"short",day:"numeric"})}`:j.months.length===12?"Any time of year":`${monthsLabel(j.months)}, around the ${ordinal(j.d||1)}`;
+  // What to buy for a job: the BUY list, or the product and bag count for a lawn step.
+  const buyOf=j=>j.a==="l"?(j.lawnStep?.step?[{name:j.lawnStep.step,qty:String(Math.max(1,Math.ceil(j.lawnStep.bags||1)))}]:[]):(BUY[j.id]||[]).map(n=>({name:n,qty:"1"}));
+  const onList=n=>(shopList||[]).some(i=>!i.checked&&(i.name||"").toLowerCase()===n.name.toLowerCase());
   const jobPanel=id=>{const j=findJob(id);if(!j)return null;const how=j.a==="l"?lawnHow(j.lawnStep):HOW[j.id]||{},c=colorOf(j.a),isDoneToday=done[j.id]?.on===today,last=done[j.id]?.on;
     const when=whenText(j);
     return(<>
@@ -507,6 +531,7 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
         </div>
       </div>
       {j.note&&<div style={{fontSize:f(19),color:TEXT,marginBottom:f(10),lineHeight:1.3}}>{j.note}</div>}
+      {wxHint(j)&&<div style={{fontSize:f(18),color:"#CFE6FF",background:"rgba(120,170,230,0.15)",border:"1px solid rgba(120,170,230,0.35)",borderRadius:f(10),padding:`${f(6)}px ${f(12)}px`,marginBottom:f(10)}}>☁ {wxHint(j)}</div>}
       <div style={{display:"grid",gridTemplateColumns:phone?"minmax(0,1fr)":"minmax(0,1.5fr) minmax(0,1fr)",gap:f(18),flex:1,minHeight:0}}>
         {how.steps?.length?<div>
           <div style={{fontSize:f(15),color:SUB,letterSpacing:"0.1em",marginBottom:f(6)}}>HOW TO</div>
@@ -526,6 +551,7 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
         {pickSnooze!==null?<><input type="date" aria-label="Remind me on" min={today} value={pickSnooze} onChange={e=>setPickSnooze(e.target.value)} style={{...field,width:f(220)}}/><button disabled={!pickSnooze} onClick={()=>snoozeTo(j.id,pickSnooze)} style={pill}>⏰ Set</button><button onClick={()=>setPickSnooze(null)} style={pill}>Cancel</button></>
         :!isDoneToday&&<><button onClick={()=>snoozeWeek(j.id)} style={pill}>⏰ Next week</button><button onClick={()=>setPickSnooze(localISO(addDays(now,14)))} style={pill}>📅 Pick a date</button></>}
         {pickSnooze===null&&<button onClick={()=>startEdit(j.id,open)} style={pill}>✏️ Edit</button>}
+        {pickSnooze===null&&addShop&&buyOf(j).length>0&&(()=>{const need=buyOf(j).filter(n=>!onList(n));return<button disabled={!need.length} onClick={()=>addShop(need.map((n,i)=>({id:Date.now()+i,name:n.name,qty:n.qty,category:"Household",store:"",notes:`For: ${j.t}`,price:0,addedBy:"Home & Yard",checked:false})))} style={{...pill,opacity:need.length?1:0.5}}>{need.length?`🛒 Add ${need.length===1?need[0].name:`${need.length} things`} to the list`:"🛒 On the shopping list"}</button>;})()}
         {j.custom&&pickSnooze===null&&<button onClick={()=>confirmDel===j.id?delJob(j.id):setConfirmDel(j.id)} style={{...pill,color:LATE}}>{confirmDel===j.id?"Press again to delete":"🗑 Delete job"}</button>}
         <button onClick={()=>{setPickSnooze(null);goBack();}} style={{...pill,marginLeft:"auto"}}>{open?.back?"◀ Back":"Close"}</button>
       </div>

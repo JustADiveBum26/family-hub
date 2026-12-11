@@ -214,6 +214,11 @@ for (const vp of TVS) {
       await add.getByRole("button", { name: "✓ Save job" }).click();
       await expect(add).toBeHidden();
       await expect(page.getByText("Fix the gate latch").first()).toBeVisible();
+      await page.locator('button[data-open="filter"]').click();
+      const filterJob = page.getByRole("dialog", { name: "Job details" });
+      await filterJob.getByRole("button", { name: /🛒 Add Furnace filter/ }).click();
+      await expect(filterJob.getByRole("button", { name: "🛒 On the shopping list" })).toBeVisible();
+      await page.keyboard.press("Escape");
       await page.getByRole("button", { name: "✓ Log a job" }).click();
       const logger = page.getByRole("dialog", { name: "Log a job" });
       await logger.getByRole("button", { name: "Yesterday" }).click();
