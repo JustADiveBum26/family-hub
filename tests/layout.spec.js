@@ -158,6 +158,11 @@ for (const vp of TVS) {
       await expect(cal.getByText("Lawn step 1")).toBeVisible();
       await expect(cal.getByRole("button", { name: "Next month" })).toBeVisible();
       await expectNoSidewaysScroll(page);
+      await cal.getByRole("button", { name: "Details: Lawn step 1" }).click();
+      const step = page.getByRole("dialog", { name: "Job details" });
+      await expect(step.getByText("HOW TO")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog", { name: "Month calendar" })).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(cal).toBeHidden();
       await page.locator("button[data-open]").first().click();
@@ -175,6 +180,12 @@ for (const vp of TVS) {
       await expect(info.getByText("16 x 25 x 1 inch", { exact: false })).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(info).toBeHidden();
+      await page.getByRole("button", { name: "＋ Add a job" }).click();
+      const add = page.getByRole("dialog", { name: "Add a job" });
+      await add.getByLabel("Job name").fill("Fix the gate latch");
+      await add.getByRole("button", { name: "✓ Save job" }).click();
+      await expect(add).toBeHidden();
+      await expect(page.getByText("Fix the gate latch").first()).toBeVisible();
       expect(errors).toEqual([]);
     });
   });

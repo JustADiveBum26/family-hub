@@ -148,6 +148,8 @@ function windowEndMonth(months,now){
 function jobState(job,done,now){
   if(!job.months.includes(now.getMonth()+1))return null;
   const last=done[job.id]?.on;
+  // A one-time job (on = its date) shows in its own month, or until it's done if that month has passed.
+  if(job.on){const cur=localISO(now).slice(0,7),mo=job.on.slice(0,7);if(last)return last.slice(0,7)===cur?"done":null;return mo===cur?"due":mo<cur?"late":null;}
   if(job.every){if(!last)return"due";return(now-atNoon(last))/DAY>=job.every-0.5?"due":"done";}
   if(last&&atNoon(last)>=windowStart(job.months,now))return"done";
   return windowEndMonth(job.months,now)===now.getMonth()+1&&job.months.length>1?"late":"due";
@@ -245,13 +247,14 @@ function plannedDate(y,m,d){
   return x;
 }
 // Everything that lands on a day of one month: iso date -> [{k,id,label,c,st}].
-function monthEvents(y,m,done,lawn,now,snooze={}){
+function monthEvents(y,m,done,lawn,now,snooze={},jobs=UPKEEP_JOBS){
   const ev={},put=(d,e)=>{const k=localISO(d);(ev[k]=ev[k]||[]).push(e);};
   const first=new Date(y,m-1,1,12),last=new Date(y,m,0,12),today=atNoon(localISO(now));
   const inView=d=>d>=first&&d<=last;
-  UPKEEP_JOBS.forEach(j=>{
-    const c=j.a==="y"?YARD:HOUSE,lastOn=done[j.id]?.on,sn=snooze[j.id]&&atNoon(snooze[j.id]),base={id:j.id,icon:ICON[j.id],label:j.s,c};
+  jobs.forEach(j=>{
+    const c=j.a==="y"?YARD:HOUSE,lastOn=done[j.id]?.on,sn=snooze[j.id]&&atNoon(snooze[j.id]),base={id:j.id,icon:ICON[j.id]||j.icon,label:j.s,c};
     if(lastOn&&inView(atNoon(lastOn)))put(atNoon(lastOn),{...base,k:j.id+"d",st:"done"});
+    if(j.on){if(!lastOn){const d=atNoon(j.on),t=d<today?today:d;if(inView(t))put(t,{...base,k:j.id,st:d<today?"late":"due"});}return;}
     if(j.every){
       let d=lastOn?addDays(atNoon(lastOn),j.every):today;
       if(d<today){const t=sn&&sn>today?sn:today;if(j.months.includes(t.getMonth()+1)&&inView(t))put(t,{...base,k:j.id,st:t>today?"due":"late"});d=addDays(t,j.every);}
@@ -274,7 +277,7 @@ function monthEvents(y,m,done,lawn,now,snooze={}){
 // browsers send the remote's D-pad as arrow keys but don't move focus on their own.
 function moveFocus(scope,key){
   const dir={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[key];
-  const all=[...scope.querySelectorAll("button:not([disabled])")].filter(b=>b.offsetParent!==null);
+  const all=[...scope.querySelectorAll("button:not([disabled]),input")].filter(b=>b.offsetParent!==null);
   if(!all.length)return false;
   const cur=document.activeElement;
   if(!all.includes(cur)){all[0].focus();return true;}
@@ -290,7 +293,8 @@ function moveFocus(scope,key){
 function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
   const [now,setNow]=useState(new Date());
   const [wx,setWx]=useState(null);
-  const [open,setOpen]=useState(null); // {kind:"job",id}, {kind:"month",off}, {kind:"lawn"} or {kind:"info"}
+  const [open,setOpen]=useState(null); // {kind:"job"|"month"|"day"|"lawn"|"info"|"add",...}; back = the popup to return to
+  const [form,setForm]=useState(null),[confirmDel,setConfirmDel]=useState(null);
   const [size,setSize]=useState(()=>({w:window.innerWidth,h:window.innerHeight}));
   const rootRef=useRef(null),panelRef=useRef(null),pushed=useRef(false),lastFocus=useRef(null);
   useEffect(()=>{const id=setInterval(()=>setNow(new Date()),30000);return()=>clearInterval(id);},[]);
@@ -303,15 +307,19 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
   // A popup gets its own history entry so the remote's Back button closes it instead of leaving the page.
   const show=o=>{lastFocus.current=document.activeElement;if(!pushed.current){window.history.pushState({upkeepPopup:true},"");pushed.current=true;}setOpen(o);};
   const close=()=>{if(pushed.current)window.history.back();else setOpen(null);};
+  const goBack=()=>{setConfirmDel(null);if(open?.back)setOpen(open.back);else close();};
   useEffect(()=>{const pop=()=>{pushed.current=false;setOpen(null);};window.addEventListener("popstate",pop);return()=>window.removeEventListener("popstate",pop);},[]);
   useEffect(()=>{
-    if(open){const b=panelRef.current?.querySelector("[data-first]")||panelRef.current?.querySelector("button");b&&b.focus();const id=setTimeout(close,3*60*1000);return()=>clearTimeout(id);}
+    if(open){const b=panelRef.current?.querySelector("[data-first]")||panelRef.current?.querySelector("button");b&&b.focus();if(open.kind==="add")return;const id=setTimeout(close,3*60*1000);return()=>clearTimeout(id);}
     const back=lastFocus.current;if(back&&document.contains(back))back.focus();
     else if(!rootRef.current?.contains(document.activeElement))rootRef.current?.querySelector("[data-open]")?.focus();
-  },[open?.kind,open?.id,open?.off]);
+  },[open?.kind,open?.id,open?.off,open?.iso]);
   useEffect(()=>{
     const key=e=>{
-      if(open&&(e.key==="Escape"||e.key==="Backspace"||e.key==="GoBack")){e.preventDefault();close();return;}
+      // Typing in a box: Backspace deletes and left/right move the cursor, not the page.
+      const typing=e.target?.tagName==="INPUT";
+      if(open&&(e.key==="Escape"||e.key==="GoBack"||(e.key==="Backspace"&&!typing))){e.preventDefault();goBack();return;}
+      if(typing&&(e.key==="ArrowLeft"||e.key==="ArrowRight"))return;
       if(e.key.startsWith("Arrow")){const scope=open?panelRef.current:rootRef.current;if(scope&&moveFocus(scope,e.key))e.preventDefault();}
     };
     window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);
@@ -329,10 +337,21 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
     const sn={...snooze};delete sn[id];
     commit({...upkeep,done:next,snooze:sn});
   };
-  const snoozeWeek=id=>{commit({...upkeep,snooze:{...snooze,[id]:localISO(addDays(now,7))}});close();};
+  const snoozeWeek=id=>{commit({...upkeep,snooze:{...snooze,[id]:localISO(addDays(now,7))}});goBack();};
+  const custom=upkeep.custom||[];
+  const jobs=[...UPKEEP_JOBS,...custom];
+  const REPS=[["once","One time"],["7","Every week"],["30","Every month"],["90","Every 3 months"],["365","Every year"]];
+  const startAdd=()=>{setForm({t:"",a:"y",rep:"once",date:today,note:""});show({kind:"add"});};
+  const saveForm=()=>{
+    const t=form.t.trim();if(!t)return;
+    const id="c"+Date.now().toString(36),j={id,a:form.a,t,s:t.length>18?t.slice(0,17)+"…":t,months:ALL,icon:"📌",custom:1,...(form.note.trim()?{note:form.note.trim()}:{}),...(form.rep==="once"?{on:form.date||today}:{every:Number(form.rep)})};
+    const sn=form.rep!=="once"&&form.date>today?{...snooze,[id]:form.date}:snooze;
+    commit({...upkeep,custom:[...custom,j],snooze:sn});setForm(null);close();
+  };
+  const delJob=id=>{const d={...(upkeep.done||{})},sn={...snooze};delete d[id];delete sn[id];commit({...upkeep,custom:custom.filter(x=>x.id!==id),done:d,snooze:sn});setConfirmDel(null);goBack();};
   const snoozed=id=>snooze[id]&&snooze[id]>today;
 
-  const rows=UPKEEP_JOBS.map(j=>({...j,st:jobState(j,done,now)})).filter(j=>j.st&&!snoozed(j.id)&&(j.st!=="done"||done[j.id]?.on===today));
+  const rows=jobs.map(j=>({...j,st:jobState(j,done,now)})).filter(j=>j.st&&!snoozed(j.id)&&(j.st!=="done"||done[j.id]?.on===today));
   const order={late:0,due:1,done:2};
   const sorted=a=>rows.filter(j=>j.a===a).sort((x,y)=>order[x.st]-order[y.st]);
   const lawn=[...(upkeep.lawn?.length?upkeep.lawn:LAWN_PLAN)].sort((a,b)=>a.start.localeCompare(b.start));
@@ -360,12 +379,12 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
 
   // The next 7 days, with whatever lands on each.
   const week=Array.from({length:7},(_,i)=>addDays(atNoon(today),i));
-  const evs={};[...new Set(week.map(d=>`${d.getFullYear()}-${d.getMonth()+1}`))].forEach(ym=>{const[y,m]=ym.split("-").map(Number);Object.assign(evs,monthEvents(y,m,done,lawn,now,snooze));});
+  const evs={};[...new Set(week.map(d=>`${d.getFullYear()}-${d.getMonth()+1}`))].forEach(ym=>{const[y,m]=ym.split("-").map(Number);Object.assign(evs,monthEvents(y,m,done,lawn,now,snooze,jobs));});
   const pri={late:0,lawn:1,due:2,mark:3,done:4};
 
-  const findJob=id=>{const j=UPKEEP_JOBS.find(x=>x.id===id);if(j)return{...j,st:jobState(j,done,now)};const s=lawn.find(x=>x.id===id);return s&&{id:s.id,a:"l",t:`${s.short||"Lawn"}: ${s.step}`,note:s.note,lawnStep:s,st:lawnDone(s)?"done":"due"};};
+  const findJob=id=>{const j=jobs.find(x=>x.id===id);if(j)return{...j,st:jobState(j,done,now)};const s=lawn.find(x=>x.id===id);return s&&{id:s.id,a:"l",t:`${s.short||"Lawn"}: ${s.step}`,note:s.note,lawnStep:s,st:lawnDone(s)?"done":"due"};};
   const colorOf=a=>a==="y"?YARD:a==="l"?LAWN:HOUSE;
-  const iconOf=j=>j.a==="l"?"🌿":ICON[j.id]||"•";
+  const iconOf=j=>j.a==="l"?"🌿":ICON[j.id]||j.icon||"•";
 
   const panel={background:"rgba(12,20,12,0.88)",border:"1px solid rgba(255,255,255,0.09)",borderRadius:f(14),minHeight:0,display:"flex",flexDirection:"column",overflow:"hidden",boxShadow:"0 6px 18px rgba(0,0,0,0.35)"};
   const sign=c=>({background:`repeating-linear-gradient(90deg,rgba(0,0,0,0.07) 0 2px,transparent 2px 11px),linear-gradient(180deg,#8a6239,#68472a)`,color:"#F6EBD3",fontFamily:"Georgia,serif",fontSize:f(20),padding:`${f(6)}px ${f(14)}px`,display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:f(8),borderBottom:`${f(3)}px solid ${c}`,textShadow:"0 1px 2px rgba(0,0,0,0.5)",flexShrink:0});
@@ -389,13 +408,14 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
       <div style={{overflowY:"auto",minHeight:0,flex:1}}>{l.length===0?<div style={{fontSize:f(18),color:SUB,padding:f(14)}}>All caught up 👍</div>:l.map(jobRow)}</div>
     </div>);};
 
-  const chip=(e,big)=>{const isDone=e.st==="done",late=e.st==="late";return(
-    <div key={e.k} style={{display:"flex",alignItems:"center",gap:f(5),fontSize:f(big?15:12),lineHeight:1.25,color:late?LATE:isDone?SUB:e.c,background:e.st==="mark"?"transparent":e.c+(isDone?"10":"22"),borderRadius:f(5),padding:`${f(1)}px ${f(5)}px`,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",fontStyle:e.st==="mark"?"italic":"normal",textDecoration:isDone?"line-through":"none"}}>
-      <span style={{flexShrink:0}}>{isDone?"✓":e.icon}</span><span style={{overflow:"hidden",textOverflow:"ellipsis"}}>{e.label}</span></div>);};
+  // A chip with a job behind it is a button that opens that job (back = where to return).
+  const chip=(e,big,back)=>{const isDone=e.st==="done",late=e.st==="late",Tag=e.st==="mark"?"div":"button";return(
+    <Tag key={e.k} {...(Tag==="button"?{"aria-label":`Details: ${e.label}`,onClick:()=>back?setOpen({kind:"job",id:e.id,back}):show({kind:"job",id:e.id})}:{})} style={{width:"100%",textAlign:"left",border:"none",fontFamily:SANS,cursor:Tag==="button"?"pointer":"default",flexShrink:0,display:"flex",alignItems:"center",gap:f(5),fontSize:f(big?15:12),lineHeight:1.25,color:late?LATE:isDone?SUB:e.c,background:e.st==="mark"?"transparent":e.c+(isDone?"10":"22"),borderRadius:f(5),padding:`${f(1)}px ${f(5)}px`,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",fontStyle:e.st==="mark"?"italic":"normal",textDecoration:isDone?"line-through":"none"}}>
+      <span style={{flexShrink:0}}>{isDone?"✓":e.icon}</span><span style={{overflow:"hidden",textOverflow:"ellipsis"}}>{e.label}</span></Tag>);};
 
   const monthGrid=off=>{
     const vd=new Date(now.getFullYear(),now.getMonth()+off,1,12),vy=vd.getFullYear(),vm=vd.getMonth()+1;
-    const ev=monthEvents(vy,vm,done,lawn,now,snooze),lead=vd.getDay(),dim=new Date(vy,vm,0).getDate(),weeks=Math.ceil((lead+dim)/7);
+    const ev=monthEvents(vy,vm,done,lawn,now,snooze,jobs),lead=vd.getDay(),dim=new Date(vy,vm,0).getDate(),weeks=Math.ceil((lead+dim)/7);
     return(<div style={{display:"flex",flexDirection:"column",flex:1,minHeight:0}}>
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:f(8),gap:f(10)}}>
         <button aria-label="Previous month" data-first={off>0?"":undefined} disabled={off===0} onClick={()=>setOpen({kind:"month",off:off-1})} style={{...pill,opacity:off===0?0.3:1}}>◀ {MONTHS[(vm+10)%12]}</button>
@@ -412,15 +432,15 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
           const l=(ev[iso]||[]).sort((a,b)=>pri[a.st]-pri[b.st]),max=3,shown=l.length>max+1?l.slice(0,max):l;
           return(<div key={i} style={{background:isT?"rgba(232,207,122,0.16)":"rgba(255,255,255,0.04)",border:`${isT?2:1}px solid ${isT?LAWN:"rgba(255,255,255,0.08)"}`,borderRadius:f(8),padding:f(4),minHeight:0,overflow:"hidden",display:"flex",flexDirection:"column",gap:f(2),opacity:iso<today?0.5:1}}>
             <div style={{display:"flex",justifyContent:"space-between",gap:f(2)}}><span style={{fontSize:f(15),fontWeight:isT?"bold":"normal",color:isT?LAWN:TEXT}}>{dn}</span>{w&&<span style={{fontSize:f(13),color:SUB}}>{w.icon}{w.hi}°</span>}</div>
-            {shown.map(e=>chip(e))}
-            {l.length>shown.length&&<div style={{fontSize:f(11),color:SUB}}>+{l.length-shown.length} more</div>}
+            {shown.map(e=>chip(e,false,{kind:"month",off}))}
+            {l.length>shown.length&&<button onClick={()=>setOpen({kind:"day",iso,back:{kind:"month",off}})} style={{fontSize:f(12),color:SUB,background:"transparent",border:"none",fontFamily:SANS,textAlign:"left",padding:0,cursor:"pointer"}}>+{l.length-shown.length} more</button>}
           </div>);})}
       </div>
     </div>);
   };
 
   const jobPanel=id=>{const j=findJob(id);if(!j)return null;const how=j.a==="l"?lawnHow(j.lawnStep):HOW[j.id]||{},c=colorOf(j.a),isDoneToday=done[j.id]?.on===today,last=done[j.id]?.on;
-    const when=j.a==="l"?`${mdLabel(j.lawnStep.start)}${j.lawnStep.end?` to ${mdLabel(j.lawnStep.end)}`:""}`:j.every?`Every ${j.every%30===0?`${j.every/30} month${j.every===30?"":"s"}`:j.every%7===0?`${j.every/7===1?"week":`${j.every/7} weeks`}`:j.every===365?"year":`${j.every} days`}`.replace("Every 12 months","Once a year").replace("Every year","Once a year"):j.months.length===12?"Any time of year":`${MONTHS[j.months[0]-1]}${j.months.length>1?` to ${MONTHS[j.months[j.months.length-1]-1]}`:""}`;
+    const when=j.a==="l"?`${mdLabel(j.lawnStep.start)}${j.lawnStep.end?` to ${mdLabel(j.lawnStep.end)}`:""}`:j.every?`Every ${j.every%30===0?`${j.every/30} month${j.every===30?"":"s"}`:j.every%7===0?`${j.every/7===1?"week":`${j.every/7} weeks`}`:j.every===365?"year":`${j.every} days`}`.replace("Every 12 months","Once a year").replace("Every year","Once a year"):j.on?`Due ${atNoon(j.on).toLocaleDateString("en-US",{month:"short",day:"numeric"})}`:j.months.length===12?"Any time of year":`${MONTHS[j.months[0]-1]}${j.months.length>1?` to ${MONTHS[j.months[j.months.length-1]-1]}`:""}`;
     return(<>
       <div style={{display:"flex",alignItems:"center",gap:f(16),marginBottom:f(10)}}>
         <span style={{fontSize:f(52)}}>{iconOf(j)}</span>
@@ -431,23 +451,51 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
       </div>
       {j.note&&<div style={{fontSize:f(19),color:TEXT,marginBottom:f(10),lineHeight:1.3}}>{j.note}</div>}
       <div style={{display:"grid",gridTemplateColumns:"minmax(0,1.5fr) minmax(0,1fr)",gap:f(18),flex:1,minHeight:0}}>
-        <div>
+        {how.steps?.length?<div>
           <div style={{fontSize:f(15),color:SUB,letterSpacing:"0.1em",marginBottom:f(6)}}>HOW TO</div>
           {(how.steps||[]).map((s,i)=><div key={i} style={{display:"flex",gap:f(10),fontSize:f(20),lineHeight:1.3,marginBottom:f(8)}}><span style={{width:f(30),height:f(30),borderRadius:"50%",background:c+"33",color:c,display:"flex",alignItems:"center",justifyContent:"center",fontSize:f(16),flexShrink:0}}>{i+1}</span><span>{s}</span></div>)}
-        </div>
+        </div>:<div/>}
         <div>
-          <div style={{fontSize:f(15),color:SUB,letterSpacing:"0.1em",marginBottom:f(6)}}>YOU'LL NEED</div>
-          <div style={{fontSize:f(19),lineHeight:1.35,marginBottom:f(14)}}>{how.need||"Nothing special"}</div>
+          {!j.custom&&<><div style={{fontSize:f(15),color:SUB,letterSpacing:"0.1em",marginBottom:f(6)}}>YOU'LL NEED</div>
+          <div style={{fontSize:f(19),lineHeight:1.35,marginBottom:f(14)}}>{how.need||"Nothing special"}</div></>}
           <div style={{fontSize:f(15),color:SUB,letterSpacing:"0.1em",marginBottom:f(6)}}>LAST DONE</div>
           <div style={{fontSize:f(19)}}>{last?atNoon(last).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}):"Not checked off here yet"}</div>
         </div>
       </div>
       <div style={{display:"flex",gap:f(12),marginTop:f(12)}}>
-        <button data-first="" onClick={()=>{toggle(j.id);close();}} style={{...pill,background:isDoneToday?"rgba(255,255,255,0.06)":c+"33",border:`${f(2)}px solid ${c}`,fontSize:f(20),fontWeight:"bold"}}>{isDoneToday?"↩ Undo":"✓ Mark done"}</button>
+        <button data-first="" onClick={()=>{toggle(j.id);goBack();}} style={{...pill,background:isDoneToday?"rgba(255,255,255,0.06)":c+"33",border:`${f(2)}px solid ${c}`,fontSize:f(20),fontWeight:"bold"}}>{isDoneToday?"↩ Undo":"✓ Mark done"}</button>
         {!isDoneToday&&<button onClick={()=>snoozeWeek(j.id)} style={pill}>⏰ Remind me next week</button>}
-        <button onClick={close} style={{...pill,marginLeft:"auto"}}>Close</button>
+        {j.custom&&<button onClick={()=>confirmDel===j.id?delJob(j.id):setConfirmDel(j.id)} style={{...pill,color:LATE}}>{confirmDel===j.id?"Press again to delete":"🗑 Delete job"}</button>}
+        <button onClick={goBack} style={{...pill,marginLeft:"auto"}}>{open?.back?"◀ Back":"Close"}</button>
       </div>
     </>);};
+
+  const dayPanel=iso=>{const d=atNoon(iso),l=(monthEvents(d.getFullYear(),d.getMonth()+1,done,lawn,now,snooze,jobs)[iso]||[]).sort((a,b)=>pri[a.st]-pri[b.st]);return(<>
+    <div style={{fontFamily:"Georgia,serif",fontSize:f(30),color:"#F6EBD3",marginBottom:f(10)}}>{d.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"})}</div>
+    <div style={{display:"flex",flexDirection:"column",gap:f(6),overflowY:"auto",minHeight:0,flex:1}}>{l.map(e=>chip(e,true,{kind:"day",iso,back:open?.back}))}</div>
+    <div style={{display:"flex",justifyContent:"flex-end",marginTop:f(12)}}><button data-first="" onClick={goBack} style={pill}>{open?.back?"◀ Back":"Close"}</button></div>
+  </>);};
+
+  const field={background:"rgba(0,0,0,0.35)",border:"1px solid rgba(255,255,255,0.25)",borderRadius:f(8),color:TEXT,fontFamily:SANS,fontSize:f(20),padding:`${f(8)}px ${f(12)}px`,width:"100%",boxSizing:"border-box",colorScheme:"dark"};
+  const label=t=><div style={{fontSize:f(15),color:SUB,letterSpacing:"0.1em",margin:`${f(10)}px 0 ${f(5)}px`}}>{t}</div>;
+  const choice=(on,txt,fn,c=LAWN)=><button key={txt} onClick={fn} aria-pressed={on} style={{...pill,fontSize:f(17),background:on?c+"33":pill.background,border:`${on?f(2):1}px solid ${on?c:"rgba(255,255,255,0.14)"}`}}>{on?"● ":""}{txt}</button>;
+  const addPanel=()=>form&&(<>
+    <div style={{fontFamily:"Georgia,serif",fontSize:f(30),color:"#F6EBD3"}}>📌 Add a job</div>
+    {label("WHAT NEEDS DOING")}
+    <input data-first="" aria-label="Job name" value={form.t} onChange={e=>setForm({...form,t:e.target.value})} onKeyDown={e=>{if(e.key==="Enter")saveForm();}} placeholder="Like: Fix the gate latch" style={field}/>
+    <div style={{display:"grid",gridTemplateColumns:"auto minmax(0,1fr)",gap:`0 ${f(24)}px`}}>
+      <div>{label("WHERE")}<div style={{display:"flex",gap:f(8)}}>{choice(form.a==="y","Yard",()=>setForm({...form,a:"y"}),YARD)}{choice(form.a==="h","House",()=>setForm({...form,a:"h"}),HOUSE)}</div></div>
+      <div>{label("HOW OFTEN")}<div style={{display:"flex",gap:f(8),flexWrap:"wrap"}}>{REPS.map(([v,t])=>choice(form.rep===v,t,()=>setForm({...form,rep:v})))}</div></div>
+    </div>
+    <div style={{display:"grid",gridTemplateColumns:`${f(260)}px minmax(0,1fr)`,gap:`0 ${f(24)}px`}}>
+      <div>{label(form.rep==="once"?"ON":"STARTING")}<input type="date" aria-label="Date" value={form.date} onChange={e=>setForm({...form,date:e.target.value})} style={field}/></div>
+      <div>{label("NOTE (OPTIONAL)")}<input aria-label="Note" value={form.note} onChange={e=>setForm({...form,note:e.target.value})} placeholder="Size, part, where it is…" style={field}/></div>
+    </div>
+    <div style={{display:"flex",gap:f(12),marginTop:f(16)}}>
+      <button onClick={saveForm} disabled={!form.t.trim()} style={{...pill,fontSize:f(20),fontWeight:"bold",background:LAWN+"33",border:`${f(2)}px solid ${LAWN}`,opacity:form.t.trim()?1:0.4}}>✓ Save job</button>
+      <button onClick={()=>{setForm(null);close();}} style={{...pill,marginLeft:"auto"}}>Cancel</button>
+    </div>
+  </>);
 
   const infoPanel=()=>(<>
     <div style={{fontFamily:"Georgia,serif",fontSize:f(30),color:"#F6EBD3",marginBottom:f(10)}}>🏠 Home info</div>
@@ -508,7 +556,7 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
           <div><div style={{fontSize:f(32),fontWeight:"bold",lineHeight:1}}>{wx.current.temp}°</div><div style={{fontSize:f(14),color:SUB}}>{t0?`${t0.hi}° / ${t0.lo}°`:wx.current.desc}</div></div>
           {t0&&<div style={{fontSize:f(15),color:yardDay?YARD:SUB,maxWidth:f(120),lineHeight:1.2}}>{yardDay?"Good day for yard work":"Not much of a yard day"}</div>}
         </div>}
-        <div style={{display:"flex",flexDirection:"column",gap:f(6),alignSelf:"flex-start"}}><button aria-label="Home info" onClick={()=>show({kind:"info"})} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:TEXT}}>🏠 Home info</button><button onClick={onExit} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:SUB}}>✕ Exit</button></div>
+        <div style={{display:"flex",flexDirection:"column",gap:f(6),alignSelf:"flex-start"}}><button onClick={startAdd} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:TEXT}}>＋ Add a job</button><button aria-label="Home info" onClick={()=>show({kind:"info"})} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:TEXT}}>🏠 Home info</button><button onClick={onExit} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:SUB}}>✕ Exit</button></div>
       </div>
     </div>
     {heads.length>0&&<div style={{flexShrink:0,fontSize:f(17),color:"#CFE6FF",background:"rgba(120,170,230,0.15)",border:"1px solid rgba(120,170,230,0.35)",borderRadius:f(10),padding:`${f(5)}px ${f(14)}px`}}>⚠ {heads[0]}</div>}
@@ -522,7 +570,7 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
           {w?<div style={{display:"flex",alignItems:"center",gap:f(6)}}><span style={{fontSize:f(28),lineHeight:1}}>{w.icon}</span><span style={{fontSize:f(19)}}>{w.hi}°<span style={{color:SUB,fontSize:f(15)}}> {w.lo}°</span></span>{w.rain>=30&&<span style={{fontSize:f(14),color:"#8EC3FF",marginLeft:"auto"}}>💧{w.rain}%</span>}</div>:<div style={{height:f(28)}}/>}
           <div style={{display:"flex",flexDirection:"column",gap:f(3),minHeight:0,overflow:"hidden"}}>
             {l.length===0?<div style={{fontSize:f(14),color:SUB}}>Nothing planned</div>:shown.map(e=>chip(e,true))}
-            {l.length>shown.length&&<div style={{fontSize:f(13),color:SUB}}>+{l.length-shown.length} more</div>}
+            {l.length>shown.length&&<button onClick={()=>show({kind:"day",iso})} style={{fontSize:f(13),color:SUB,background:"transparent",border:"none",fontFamily:SANS,textAlign:"left",padding:0,cursor:"pointer"}}>+{l.length-shown.length} more</button>}
           </div>
         </div>);})}
     </div>
@@ -554,8 +602,8 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
         </button>);})}
     </div>
     {open&&<div style={{position:"absolute",inset:0,background:"rgba(0,0,0,0.6)",display:"flex",alignItems:"center",justifyContent:"center",padding:f(open.kind==="month"?20:40)}}>
-      <div ref={panelRef} role="dialog" aria-label={open.kind==="month"?"Month calendar":open.kind==="lawn"?"Lawn program":open.kind==="info"?"Home info":"Job details"} style={{...panel,background:"rgba(16,26,16,0.97)",padding:f(22),width:"100%",maxWidth:open.kind==="month"?"none":open.kind==="lawn"?f(1220):f(980),height:open.kind==="month"?"100%":"auto",maxHeight:"100%",border:`1px solid rgba(255,255,255,0.15)`}}>
-        {open.kind==="month"?<>{monthGrid(open.off)}<div style={{display:"flex",justifyContent:"flex-end",marginTop:f(10)}}><button onClick={close} style={pill}>Close</button></div></>:open.kind==="lawn"?lawnPanel():open.kind==="info"?infoPanel():jobPanel(open.id)}
+      <div ref={panelRef} role="dialog" aria-label={open.kind==="month"?"Month calendar":open.kind==="lawn"?"Lawn program":open.kind==="info"?"Home info":open.kind==="add"?"Add a job":open.kind==="day"?"Day list":"Job details"} style={{...panel,background:"rgba(16,26,16,0.97)",padding:f(22),width:"100%",maxWidth:open.kind==="month"?"none":open.kind==="lawn"?f(1220):f(980),height:open.kind==="month"?"100%":"auto",maxHeight:"100%",border:`1px solid rgba(255,255,255,0.15)`}}>
+        {open.kind==="month"?<>{monthGrid(open.off)}<div style={{display:"flex",justifyContent:"flex-end",marginTop:f(10)}}><button onClick={close} style={pill}>Close</button></div></>:open.kind==="lawn"?lawnPanel():open.kind==="info"?infoPanel():open.kind==="add"?addPanel():open.kind==="day"?dayPanel(open.iso):jobPanel(open.id)}
       </div>
     </div>}
   </div>);

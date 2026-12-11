@@ -8,6 +8,13 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v94 — Home & Yard: clickable calendar, add your own jobs
+Every job in the month calendar and the week row is now a button that opens its
+details, with a Back button to the month. "+N more" opens that day's full list.
+New "＋ Add a job" form (name, yard or house, one time or every week/month/3
+months/year, date, note), saved in fp2:upkeep as `custom`. Added jobs show in the
+lists and calendar like the built-in ones and can be deleted (press twice).
+
 ## v93 — expanded bottom bar on computers, Tasks menu
 On screens 900px+ wide the bottom bar shows every tab (Bills, Board, Allowance,
 Finance, Settings, ...) with no More sheet; Theme and Sign Out sit in a small last
