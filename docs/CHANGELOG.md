@@ -8,6 +8,13 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v95 — Home & Yard: Log a job
+New "✓ Log a job" button at the top of Home & Yard. Tap one or more jobs you did,
+pick Today, Yesterday, 2 days ago or a date, and they're marked done on that day,
+so the next one is counted from then. Made for the HVAC filter (changed when the
+system says so, not on a clock) and mowing before the weekend. Header buttons are
+now a 2 x 2 grid so the header stays short.
+
 ## v94 — Home & Yard: clickable calendar, add your own jobs
 Every job in the month calendar and the week row is now a button that opens its
 details, with a Back button to the month. "+N more" opens that day's full list.

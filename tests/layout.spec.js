@@ -186,6 +186,12 @@ for (const vp of TVS) {
       await add.getByRole("button", { name: "✓ Save job" }).click();
       await expect(add).toBeHidden();
       await expect(page.getByText("Fix the gate latch").first()).toBeVisible();
+      await page.getByRole("button", { name: "✓ Log a job" }).click();
+      const logger = page.getByRole("dialog", { name: "Log a job" });
+      await logger.getByRole("button", { name: "Yesterday" }).click();
+      await logger.getByRole("button", { name: "HVAC filter" }).click();
+      await logger.getByRole("button", { name: "✓ Log 1 job" }).click();
+      await expect(logger).toBeHidden();
       expect(errors).toEqual([]);
     });
   });

@@ -294,7 +294,7 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
   const [now,setNow]=useState(new Date());
   const [wx,setWx]=useState(null);
   const [open,setOpen]=useState(null); // {kind:"job"|"month"|"day"|"lawn"|"info"|"add",...}; back = the popup to return to
-  const [form,setForm]=useState(null),[confirmDel,setConfirmDel]=useState(null);
+  const [form,setForm]=useState(null),[confirmDel,setConfirmDel]=useState(null),[log,setLog]=useState(null);
   const [size,setSize]=useState(()=>({w:window.innerWidth,h:window.innerHeight}));
   const rootRef=useRef(null),panelRef=useRef(null),pushed=useRef(false),lastFocus=useRef(null);
   useEffect(()=>{const id=setInterval(()=>setNow(new Date()),30000);return()=>clearInterval(id);},[]);
@@ -310,7 +310,7 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
   const goBack=()=>{setConfirmDel(null);if(open?.back)setOpen(open.back);else close();};
   useEffect(()=>{const pop=()=>{pushed.current=false;setOpen(null);};window.addEventListener("popstate",pop);return()=>window.removeEventListener("popstate",pop);},[]);
   useEffect(()=>{
-    if(open){const b=panelRef.current?.querySelector("[data-first]")||panelRef.current?.querySelector("button");b&&b.focus();if(open.kind==="add")return;const id=setTimeout(close,3*60*1000);return()=>clearTimeout(id);}
+    if(open){const b=panelRef.current?.querySelector("[data-first]")||panelRef.current?.querySelector("button");b&&b.focus();if(open.kind==="add"||open.kind==="log")return;const id=setTimeout(close,3*60*1000);return()=>clearTimeout(id);}
     const back=lastFocus.current;if(back&&document.contains(back))back.focus();
     else if(!rootRef.current?.contains(document.activeElement))rootRef.current?.querySelector("[data-open]")?.focus();
   },[open?.kind,open?.id,open?.off,open?.iso]);
@@ -347,6 +347,13 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
     const id="c"+Date.now().toString(36),j={id,a:form.a,t,s:t.length>18?t.slice(0,17)+"…":t,months:ALL,icon:"📌",custom:1,...(form.note.trim()?{note:form.note.trim()}:{}),...(form.rep==="once"?{on:form.date||today}:{every:Number(form.rep)})};
     const sn=form.rep!=="once"&&form.date>today?{...snooze,[id]:form.date}:snooze;
     commit({...upkeep,custom:[...custom,j],snooze:sn});setForm(null);close();
+  };
+  // Log a job: mark one or more jobs done on a day you pick (filter swaps, a Thursday mow).
+  const startLog=()=>{setLog({ids:[],date:today});show({kind:"log"});};
+  const saveLog=()=>{
+    if(!log.ids.length)return;const d={...(upkeep.done||{})},sn={...snooze};
+    log.ids.forEach(id=>{const cur=d[id];if(!cur?.on||cur.on<log.date)d[id]={on:log.date,prev:cur?.on||null};delete sn[id];});
+    commit({...upkeep,done:d,snooze:sn});setLog(null);close();
   };
   const delJob=id=>{const d={...(upkeep.done||{})},sn={...snooze};delete d[id];delete sn[id];commit({...upkeep,custom:custom.filter(x=>x.id!==id),done:d,snooze:sn});setConfirmDel(null);goBack();};
   const snoozed=id=>snooze[id]&&snooze[id]>today;
@@ -497,6 +504,39 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
     </div>
   </>);
 
+  const logPanel=()=>{if(!log)return null;
+    const m=now.getMonth()+1,pick=id=>setLog({...log,ids:log.ids.includes(id)?log.ids.filter(x=>x!==id):[...log.ids,id]});
+    const ago=n=>localISO(addDays(atNoon(today),-n));
+    const group=(name,c,list)=>{const l=[...list].sort((a,b)=>(b.inSeason?1:0)-(a.inSeason?1:0));return(<div key={name}>
+      {label(name)}
+      <div style={{display:"grid",gridTemplateColumns:`repeat(auto-fill,minmax(${f(190)}px,1fr))`,gap:f(6)}}>{l.map(j=>{const on=log.ids.includes(j.id);return(
+        <button key={j.id} aria-pressed={on} onClick={()=>pick(j.id)} style={{display:"flex",alignItems:"center",gap:f(6),textAlign:"left",fontFamily:SANS,fontSize:f(16),color:TEXT,cursor:"pointer",borderRadius:f(8),padding:`${f(6)}px ${f(8)}px`,background:on?c+"33":"rgba(255,255,255,0.05)",border:`${on?f(2):1}px solid ${on?c:"rgba(255,255,255,0.1)"}`,opacity:on||j.inSeason?1:0.55}}>
+          <span style={{flexShrink:0}}>{on?"✓":j.icon}</span><span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{j.label}</span></button>);})}</div></div>);};
+    // Spring and fall versions share a short name, so add the month to tell them apart.
+    const dup=s=>jobs.filter(x=>x.s===s).length>1;
+    const yardHouse=a=>jobs.filter(j=>j.a===a&&!(j.on&&done[j.id]?.on)).map(j=>({id:j.id,icon:iconOf(j),label:dup(j.s)&&!j.every?`${j.s} (${MONTHS[j.months[0]-1]})`:j.s,inSeason:j.months.includes(m)}));
+    const n=log.ids.length;
+    return(<>
+      <div style={{display:"flex",alignItems:"baseline",gap:f(16),flexWrap:"wrap"}}>
+        <div style={{fontFamily:"Georgia,serif",fontSize:f(30),color:"#F6EBD3"}}>✓ Log a job</div>
+        <div style={{fontSize:f(16),color:SUB}}>Tap what you did. The next one is counted from that day.</div>
+      </div>
+      {label("WHEN")}
+      <div style={{display:"flex",gap:f(8),alignItems:"center",flexWrap:"wrap"}}>
+        {[["Today",today],["Yesterday",ago(1)],["2 days ago",ago(2)]].map(([t,v],i)=>choice(log.date===v,t,()=>setLog({...log,date:v})))}
+        <input type="date" aria-label="Day you did it" max={today} value={log.date} onChange={e=>e.target.value&&setLog({...log,date:e.target.value>today?today:e.target.value})} style={{...field,width:f(230)}}/>
+      </div>
+      <div style={{overflowY:"auto",minHeight:0,flex:1,marginTop:f(4)}}>
+        {group("YARD",YARD,yardHouse("y"))}
+        {group("HOUSE",HOUSE,yardHouse("h"))}
+        {lawn.length>0&&group("LAWN PROGRAM",LAWN,lawn.map(s=>({id:s.id,icon:"🌿",label:s.short||s.step,inSeason:true})))}
+      </div>
+      <div style={{display:"flex",gap:f(12),marginTop:f(12)}}>
+        <button onClick={saveLog} disabled={!n} style={{...pill,fontSize:f(20),fontWeight:"bold",background:LAWN+"33",border:`${f(2)}px solid ${LAWN}`,opacity:n?1:0.4}}>✓ Log {n||""} job{n===1?"":"s"}</button>
+        <button onClick={()=>{setLog(null);close();}} style={{...pill,marginLeft:"auto"}}>Cancel</button>
+      </div>
+    </>);};
+
   const infoPanel=()=>(<>
     <div style={{fontFamily:"Georgia,serif",fontSize:f(30),color:"#F6EBD3",marginBottom:f(10)}}>🏠 Home info</div>
     <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1fr)",gap:f(22),overflowY:"auto",minHeight:0,flex:1}}>
@@ -556,7 +596,7 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
           <div><div style={{fontSize:f(32),fontWeight:"bold",lineHeight:1}}>{wx.current.temp}°</div><div style={{fontSize:f(14),color:SUB}}>{t0?`${t0.hi}° / ${t0.lo}°`:wx.current.desc}</div></div>
           {t0&&<div style={{fontSize:f(15),color:yardDay?YARD:SUB,maxWidth:f(120),lineHeight:1.2}}>{yardDay?"Good day for yard work":"Not much of a yard day"}</div>}
         </div>}
-        <div style={{display:"flex",flexDirection:"column",gap:f(6),alignSelf:"flex-start"}}><button onClick={startAdd} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:TEXT}}>＋ Add a job</button><button aria-label="Home info" onClick={()=>show({kind:"info"})} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:TEXT}}>🏠 Home info</button><button onClick={onExit} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:SUB}}>✕ Exit</button></div>
+        <div style={{display:"grid",gridTemplateColumns:"auto auto",gap:f(6),alignSelf:"flex-start"}}><button onClick={startLog} style={{...pill,fontSize:f(14),fontWeight:"bold",padding:`${f(6)}px ${f(12)}px`,color:TEXT,background:LAWN+"2E",border:`${f(2)}px solid ${LAWN}`}}>✓ Log a job</button><button onClick={startAdd} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:TEXT}}>＋ Add a job</button><button aria-label="Home info" onClick={()=>show({kind:"info"})} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:TEXT}}>🏠 Home info</button><button onClick={onExit} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:SUB}}>✕ Exit</button></div>
       </div>
     </div>
     {heads.length>0&&<div style={{flexShrink:0,fontSize:f(17),color:"#CFE6FF",background:"rgba(120,170,230,0.15)",border:"1px solid rgba(120,170,230,0.35)",borderRadius:f(10),padding:`${f(5)}px ${f(14)}px`}}>⚠ {heads[0]}</div>}
@@ -602,8 +642,8 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit}){
         </button>);})}
     </div>
     {open&&<div style={{position:"absolute",inset:0,background:"rgba(0,0,0,0.6)",display:"flex",alignItems:"center",justifyContent:"center",padding:f(open.kind==="month"?20:40)}}>
-      <div ref={panelRef} role="dialog" aria-label={open.kind==="month"?"Month calendar":open.kind==="lawn"?"Lawn program":open.kind==="info"?"Home info":open.kind==="add"?"Add a job":open.kind==="day"?"Day list":"Job details"} style={{...panel,background:"rgba(16,26,16,0.97)",padding:f(22),width:"100%",maxWidth:open.kind==="month"?"none":open.kind==="lawn"?f(1220):f(980),height:open.kind==="month"?"100%":"auto",maxHeight:"100%",border:`1px solid rgba(255,255,255,0.15)`}}>
-        {open.kind==="month"?<>{monthGrid(open.off)}<div style={{display:"flex",justifyContent:"flex-end",marginTop:f(10)}}><button onClick={close} style={pill}>Close</button></div></>:open.kind==="lawn"?lawnPanel():open.kind==="info"?infoPanel():open.kind==="add"?addPanel():open.kind==="day"?dayPanel(open.iso):jobPanel(open.id)}
+      <div ref={panelRef} role="dialog" aria-label={open.kind==="month"?"Month calendar":open.kind==="lawn"?"Lawn program":open.kind==="info"?"Home info":open.kind==="add"?"Add a job":open.kind==="log"?"Log a job":open.kind==="day"?"Day list":"Job details"} style={{...panel,background:"rgba(16,26,16,0.97)",padding:f(22),width:"100%",maxWidth:open.kind==="month"?"none":open.kind==="lawn"?f(1220):f(980),height:open.kind==="month"?"100%":"auto",maxHeight:"100%",border:`1px solid rgba(255,255,255,0.15)`}}>
+        {open.kind==="month"?<>{monthGrid(open.off)}<div style={{display:"flex",justifyContent:"flex-end",marginTop:f(10)}}><button onClick={close} style={pill}>Close</button></div></>:open.kind==="lawn"?lawnPanel():open.kind==="info"?infoPanel():open.kind==="add"?addPanel():open.kind==="log"?logPanel():open.kind==="day"?dayPanel(open.iso):jobPanel(open.id)}
       </div>
     </div>}
   </div>);
