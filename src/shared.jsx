@@ -492,7 +492,7 @@ function ThemePicker({currentTheme,onSelect,S}){
 }
 
 // ── PUBLIC HOME SCREEN ────────────────────────────────────────────────────────
-function PublicHomeScreen({mealPlan,shopList,setShopList,bills,onLogin,appSettings,messages,shopSettings,events,onTv}){
+function PublicHomeScreen({mealPlan,shopList,setShopList,bills,onLogin,appSettings,messages,shopSettings,events,onTv,onUpkeep}){
   const today=new Date(),tn=todayName();
   const [showShopView,setShowShopView]=useState(false);
   const [popupDay,setPopupDay]=useState(null);
@@ -531,7 +531,7 @@ function PublicHomeScreen({mealPlan,shopList,setShopList,bills,onLogin,appSettin
         </div>}
       </div>
       <div style={S.card}><div style={{textAlign:"center",marginBottom:14}}><div style={{fontSize:11,color:"#555",fontFamily:"monospace",letterSpacing:"0.2em"}}>SIGN IN AS</div></div><div style={{display:"flex",gap:10,justifyContent:"center",flexWrap:"wrap"}}>{USERS.map(u=><button key={u.key} onClick={()=>onLogin(u.key)} style={{display:"flex",flexDirection:"column",alignItems:"center",gap:6,padding:"14px 20px",background:`${u.color}12`,border:`2px solid ${u.color}44`,borderRadius:14,cursor:"pointer",color:"#e8e0c8",fontFamily:"Georgia,serif",minWidth:90}}><span style={{fontSize:32}}>{u.emoji}</span><span style={{fontSize:13,color:u.color,fontWeight:"bold"}}>{u.label}</span></button>)}</div>
-      {onTv&&<div style={{textAlign:"center",marginTop:16}}><button onClick={onTv} style={{...S.btnGhost,fontSize:12}}>📺 TV Display Mode</button></div>}</div>
+      {(onTv||onUpkeep)&&<div style={{display:"flex",gap:10,justifyContent:"center",flexWrap:"wrap",marginTop:16}}>{onTv&&<button onClick={onTv} style={{...S.btnGhost,fontSize:12}}>📺 TV Display Mode</button>}{onUpkeep&&<button onClick={onUpkeep} style={{...S.btnGhost,fontSize:12}}>🏡 Home &amp; Yard Display</button>}</div>}</div>
     </div>
   </div>);
 }
@@ -544,7 +544,7 @@ function DayPills({selected,onToggle,S}){
 }
 
 export {
-  ConfirmDelete, Bar, PinPad, ShoppingListView, LoginModal, WeatherScroll, BillsBanner,
+  ConfirmDelete, Bar, PinPad, ShoppingListView, LoginModal, WeatherScroll, loadCityWeather, BillsBanner,
   QuickAddChip, SavedListCard, ApprovalRow, EditFormCard,
   PinnedAnnouncements, WeeklyChoreBoard, PersonalHomeScreen, UserHeader,
   ThemePicker, PublicHomeScreen, DayPills, SaveStatusBadge, VersionBadge, DueTag,

@@ -124,3 +124,47 @@ for (const vp of TVS) {
     });
   });
 }
+
+for (const vp of TVS) {
+  test.describe(`home and yard ${tag(vp)}`, () => {
+    test.use({ viewport: vp });
+
+    test("Home & Yard display fits the screen and checks jobs off", async ({ page }) => {
+      const errors = trackErrors(page);
+      await page.goto("./#upkeep");
+      await expect(page.getByText("Yard this month")).toBeVisible();
+      await expect(page.getByRole("button", { name: /Exit/ })).toBeVisible();
+      const m = await page.evaluate(() => ({ h: window.innerHeight, scrollH: document.documentElement.scrollHeight }));
+      expect(m.scrollH, "Home & Yard page should never scroll").toBeLessThanOrEqual(m.h + 1);
+      await expectNoSidewaysScroll(page);
+      const box = page.locator("button[data-job]").first();
+      const label = await box.getAttribute("aria-label");
+      await box.click();
+      await expect(page.locator(`button[aria-label="${label.replace("Mark done: ", "Undo ")}"]`)).toBeVisible();
+      await shot(page, `upkeep-${tag(vp)}`);
+      await page.getByRole("button", { name: "Show Apr on the calendar" }).click();
+      const cal = page.getByRole("dialog", { name: "Month calendar" });
+      await expect(cal.getByText("Lawn step 1")).toBeVisible();
+      await expect(cal.getByRole("button", { name: "Next month" })).toBeVisible();
+      await expectNoSidewaysScroll(page);
+      await page.keyboard.press("Escape");
+      await expect(cal).toBeHidden();
+      await page.locator("button[data-open]").first().click();
+      const job = page.getByRole("dialog", { name: "Job details" });
+      await expect(job.getByText("HOW TO")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(job).toBeHidden();
+      await page.getByRole("button", { name: "See the whole program ›" }).click();
+      const plan = page.getByRole("dialog", { name: "Lawn program" });
+      await expect(plan.getByText("Headway fungicide").first()).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(plan).toBeHidden();
+      await page.getByRole("button", { name: "Home info" }).click();
+      const info = page.getByRole("dialog", { name: "Home info" });
+      await expect(info.getByText("16 x 25 x 1 inch", { exact: false })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(info).toBeHidden();
+      expect(errors).toEqual([]);
+    });
+  });
+}

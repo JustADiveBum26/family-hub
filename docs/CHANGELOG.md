@@ -8,6 +8,27 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v92 — Home & Yard display for the garage TV
+A new kiosk page at `#upkeep` (also a "Home & Yard Display" button on the
+signed-out home screen) for the garage TV, showing only house and yard upkeep.
+Built for a 40-inch TV seen from across the garage: big type, a mowed-lawn
+background with wood-sign headers, and muted colors so the remote's focus ring
+stands out. It has the next 7 days with weather and jobs, this month's yard and
+house lists with big check-off boxes, the neighbor's 5-step lawn program for
+2027, and a 12-month strip that opens a full month calendar. Opening a job shows
+how to do it, what you need and when it was last done, with Mark done and
+Remind me next week. Arrow keys move between buttons, and Back or Escape closes
+a popup, so a TV remote works. About 70 jobs from MU Extension and seasonal
+home checklists, timed for Columbia (average frosts Apr 12 and Oct 25). Checks
+and snoozes save to `fp2:upkeep`; checks can be undone the same day. The job
+list lives in `src/upkeep.jsx` (UPKEEP_JOBS, HOW), fitted to this house: no
+sump pump, sprinklers, veggie garden or range hood; a gas water heater,
+fireplace, two wood decks, a screened patio, a wood picket fence and big trees.
+Weekly yard jobs land on Saturdays. A Home info popup (HOME_INFO) keeps filter
+sizes, models and parts in one place. The lawn program popup is the whole sheet: rate per 1,000 sq ft and
+per acre, pounds and bags for this yard, N-P-K and season totals (no costs),
+with tips for each step.
+
 ## v91 — bottom navigation bar and slimmer header
 Brad's and Mary Beth's screens now have a bottom bar (Home, Calendar, Meals, Tasks,
 More) instead of 12 sideways tabs. Everything else (To-Do, Board, Bills, Allowance,

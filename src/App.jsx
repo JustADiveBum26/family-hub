@@ -5,6 +5,7 @@ import { D, DAYS, S, GOLD, TIMEOUT_MS, weekKeyOf, weekKeyOffset, normalizeWeek, 
 import { LoginModal, PublicHomeScreen, SaveStatusBadge, VersionBadge } from "./shared";
 import { BradDashboard, MaryBethDashboard, BradynDashboard, ParkerTab, RyderTab } from "./dashboards";
 import { TVDisplay } from "./tv";
+import { UpkeepDisplay } from "./upkeep";
 
 // ── MAIN APP ──────────────────────────────────────────────────────────────────
 export default function App(){
@@ -17,6 +18,8 @@ export default function App(){
   const [billHistory,setBillHistory]=useState(D.billHistory);
   const [mealPlans,setMealPlans]=useState({});
   const [tvMode,setTvMode]=useState(typeof window!=="undefined"&&window.location.hash==="#tv");
+  const [upkeepMode,setUpkeepMode]=useState(typeof window!=="undefined"&&window.location.hash==="#upkeep");
+  const [upkeep,setUpkeep]=useState({done:{},lawn:[]});
   const [shopList,setShopList]=useState(D.shopList);
   const [mealSuggestions,setMealSuggestions]=useState(D.mealSuggestions);
   const [shopRequests,setShopRequests]=useState(D.shopRequests);
@@ -61,7 +64,7 @@ export default function App(){
       "fp2:payAccounts":v=>setPayAccounts({...D.payAccounts,...v}),
       "fp2:bradynLedger":v=>setBradynLedger(v||[]),"fp2:events":v=>setEvents(v||[]),"fp2:mealFavs":v=>setMealFavs(v||[]),
       "fp2:shopStaples":v=>setShopStaples(v||[]),"fp2:todos":v=>setTodos({...D.todos,...v}),
-      "fp2:choreLog":v=>setChoreLog(v||[]),"fp2:allowance":v=>setAllowance(v||{}),"fp2:sharedTodos":v=>setSharedTodos(v||[]),
+      "fp2:choreLog":v=>setChoreLog(v||[]),"fp2:upkeep":v=>setUpkeep({done:{},lawn:[],...v}),"fp2:allowance":v=>setAllowance(v||{}),"fp2:sharedTodos":v=>setSharedTodos(v||[]),
     };
     // The layout tests run with no network and need the app to render anyway.
     if(import.meta.env.MODE==="offline-test"){setLoaded(true);return;}
@@ -104,14 +107,17 @@ export default function App(){
   const sharedProps={mealPlan,nextWeekPlan,mealPlans,setMealPlans,mealFavs,setMealFavs,shopStaples,setShopStaples,shopList,setShopList,mealSuggestions,setMealSuggestions,shopRequests,setShopRequests,bills,setBills,billHistory,setBillHistory,billTemplates,setBillTemplates,profile,setProfile,chores,setChores,messages,setMessages,appSettings,setAppSettings,mealDetails,setMealDetails,shopSettings,setShopSettings,payAccounts,setPayAccounts,bradynLedger,setBradynLedger,events,setEvents,todos,setTodos,sharedTodos,setSharedTodos,choreLog,setChoreLog,allowance,setAllowance};
   const enterTv=()=>{setTvMode(true);try{window.history.replaceState(null,"","#tv");}catch(e){}};
   const exitTv=()=>{setTvMode(false);try{window.history.replaceState(null,"",window.location.pathname);}catch(e){}};
+  const enterUpkeep=()=>{setUpkeepMode(true);try{window.history.replaceState(null,"","#upkeep");}catch(e){}};
+  const exitUpkeep=()=>{setUpkeepMode(false);try{window.history.replaceState(null,"",window.location.pathname);}catch(e){}};
 
   return(<div style={S.page}>
     <SaveStatusBadge/>
     <VersionBadge/>
     {syncLost&&<div style={{position:"fixed",left:12,right:12,bottom:36,zIndex:3000,display:"flex",gap:12,alignItems:"center",justifyContent:"center",flexWrap:"wrap",background:"#3a1c14",border:"1px solid #f44336",borderRadius:10,padding:12,color:"#fff",fontSize:14}}><span>Updates from other devices have stopped. Reload before changing anything.</span><button style={S.btn()} onClick={()=>window.location.reload()}>Reload</button></div>}
     {loginTarget&&<LoginModal user={loginTarget} auth={auth} onSuccess={pwd=>handleLoginSuccess(loginTarget,pwd)} onClose={()=>setLoginTarget(null)}/>}
-    {!currentUser&&tvMode&&<TVDisplay mealPlan={mealPlan} nextWeekPlan={nextWeekPlan} events={events} shopList={shopList} bills={bills} messages={messages} chores={chores} sharedTodos={appSettings.sharedTodoEnabled?sharedTodos:null} appSettings={appSettings} onExit={exitTv} onLogin={k=>{exitTv();setLoginTarget(k);}}/>}
-    {!currentUser&&!tvMode&&<PublicHomeScreen mealPlan={mealPlan} shopList={shopList} setShopList={setShopList} bills={bills} onLogin={handleLogin} appSettings={appSettings} messages={messages} shopSettings={shopSettings} events={events} onTv={enterTv}/>}
+    {!currentUser&&upkeepMode&&<UpkeepDisplay upkeep={upkeep} setUpkeep={setUpkeep} save={u=>store.save("fp2:upkeep",u)} onExit={exitUpkeep}/>}
+    {!currentUser&&!upkeepMode&&tvMode&&<TVDisplay mealPlan={mealPlan} nextWeekPlan={nextWeekPlan} events={events} shopList={shopList} bills={bills} messages={messages} chores={chores} sharedTodos={appSettings.sharedTodoEnabled?sharedTodos:null} appSettings={appSettings} onExit={exitTv} onLogin={k=>{exitTv();setLoginTarget(k);}}/>}
+    {!currentUser&&!tvMode&&!upkeepMode&&<PublicHomeScreen mealPlan={mealPlan} shopList={shopList} setShopList={setShopList} bills={bills} onLogin={handleLogin} appSettings={appSettings} messages={messages} shopSettings={shopSettings} events={events} onTv={enterTv} onUpkeep={enterUpkeep}/>}
     {currentUser==="brad"&&<BradDashboard {...sharedProps} accounts={accounts} setAccounts={setAccounts} debts={debts} setDebts={setDebts} expenses={expenses} setExpenses={setExpenses} goals={goals} setGoals={setGoals} auth={auth} setAuth={setAuth} onLogout={handleLogout}/>}
     {currentUser==="maryBeth"&&<MaryBethDashboard {...sharedProps} accounts={accounts} setAccounts={setAccounts} debts={debts} setDebts={setDebts} expenses={expenses} setExpenses={setExpenses} goals={goals} setGoals={setGoals} onLogout={handleLogout}/>}
     {currentUser==="bradyn"&&<BradynDashboard {...sharedProps} onLogout={handleLogout}/>}
