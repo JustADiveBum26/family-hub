@@ -84,6 +84,23 @@ body. Read recent ones before assuming something is undocumented.
   build (`npx vite build`) instead, and say so explicitly rather than
   claiming to have clicked through it.
 
+## Working with another AI assistant (Duet)
+
+Brad also uses Google's Duet on this same repo, mostly for side projects like
+the Home & Yard display (`src/upkeep.jsx`, `#upkeep`). Both assistants push to
+`main`, so:
+
+- Before starting, `git pull origin main` and skim `git log -10` and
+  `docs/CHANGELOG.md` for what the other assistant just did.
+- Before pushing, `git fetch`; if `main` moved, rebase onto it.
+- `vNN` and `APP_VERSION` collide easily. Choose the number last: the next
+  free one after whatever is on `origin/main`. If you lose the race, renumber
+  your commit and CHANGELOG entry (this happened once: v92).
+- Stay in your own files where you can. Shared hotspots that conflict:
+  `src/constants.js`, `docs/CHANGELOG.md`, `tests/layout.spec.js`.
+- Keep this file and commit bodies as the shared notes. Don't leave decisions
+  only in a chat. This repo lives on GitHub, not Drive.
+
 ## Running & deploying
 
 - `npx playwright test` runs the offline layout checks (phone/tablet/laptop/TV
