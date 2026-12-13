@@ -8,6 +8,18 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v102 — Tools and appliances as photo tiles
+- Brad didn't like the plain list, so the Outdoor tools and Indoor appliances
+  tabs are now a grid of tiles (4 across on the TV, 2 on a phone): the item's
+  picture or a big icon, its name, brand and model, and a colored warranty strip
+  (green covered, amber ending within 30 days, gray ended).
+- Picking a tile opens the item's card: big picture, a warranty box with time
+  left and a bar from purchase to end date, serial, purchase, price, notes,
+  the serial plate and receipt photos, Manual and Edit.
+- 📸 Take a picture of it: a photo of the item itself, saved straight from the
+  card (or from the edit form) as `what:"item"`; retaking replaces it. It isn't
+  run through the text reader.
+
 ## v101 — Tools and appliances log in Home info
 - Home info now has three tabs: 🏠 House (the old list), 🧰 Outdoor tools and
   🔌 Indoor appliances. Each tool or appliance keeps name, brand, model, serial

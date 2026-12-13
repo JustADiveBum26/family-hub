@@ -56,7 +56,8 @@ body. Read recent ones before assuming something is undocumented.
   appliances tabs inside Home info (`#upkeep`). Saved as its own Firestore key,
   `fp2:equipment`: `[{id, kind:"outdoor"|"indoor", name, brand, model, serial,
   bought:iso, where, price, warrantyEnd:iso, warrantyNotes, manual:url, notes,
-  photos:[{id, what:"plate"|"receipt"}]}]`. Until that key exists the tabs show
+  photos:[{id, what:"item"|"plate"|"receipt"}]}]`. The `item` photo is
+  the tile's cover (one per item); without one the tile shows an icon picked from the name. Until that key exists the tabs show
   `EQUIP_START` (generic names only). Each photo is its own document,
   `appdata/equip-photo-<photoId>` = `{data: JPEG data URL, item, what, at}`, so
   pictures never crowd the shared document (1 MiB limit); the Firestore backup
