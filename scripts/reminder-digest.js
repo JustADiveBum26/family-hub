@@ -25,6 +25,9 @@ const join = parts => parts.filter(Boolean).join(" · ");
 // doesn't turn into a daily nag. They're listed whenever an email goes out.
 const todoTriggers = (i, dl, isMonday) => dl === 0 || dl === 1 || (dl === 7 && i.remind === "week") || (dl < 0 && isMonday);
 const billTriggers = dl => dl === 0 || dl === 1 || dl === 3;
+// A warranty is listed for its last 30 days and sends an email 30 and 7 days out.
+const WARRANTY_DAYS = 30;
+const warrantyTriggers = dl => dl === 30 || dl === 7;
 
 const billItem = (b, solo) => {
   const shared = !b.owner || b.owner === "shared";
@@ -114,6 +117,19 @@ function upkeepRows(data, today) {
   return more > 0 ? [...rows, { title: `And ${more} more on Home & Yard` }] : rows;
 }
 
+// Tools and appliances from Home info whose warranty ends within 30 days.
+function warrantyItems(data, today) {
+  return (data["fp2:equipment"] || []).filter(e => e?.warrantyEnd && e.name).map(e => {
+    const dl = daysUntil(e.warrantyEnd, today);
+    return { due: e.warrantyEnd, dl, triggers: warrantyTriggers(dl), name: e.name, notes: e.warrantyNotes };
+  }).filter(w => w.dl >= 0 && w.dl <= WARRANTY_DAYS).sort((a, b) => a.due.localeCompare(b.due));
+}
+const warrantyRow = w => ({
+  title: `${w.name} warranty ends ${longDate(w.due)}`,
+  meta: w.dl === 0 ? "Today" : `In ${plural(w.dl, "day")}`,
+  note: clip(w.notes, 120),
+});
+
 const celebrationRows = (events, today) => [2, 3, 4, 5, 6, 7].flatMap(n => {
   const key = localISO(addDays(today, n));
   return eventsOnDay(events, key).filter(ev => ev.category === "birthday" || ev.category === "anniversary")
@@ -121,7 +137,7 @@ const celebrationRows = (events, today) => [2, 3, 4, 5, 6, 7].flatMap(n => {
 });
 
 // Bill names and amounts stay out of the subject, which shows on lock screens.
-function subjectFor(items, eventCount, today) {
+function subjectFor(items, eventCount, today, warranties = []) {
   const label = list => list.length === 1 && !list[0].isBill ? clip(list[0].title, 40)
     : list.every(i => i.isBill) ? plural(list.length, "bill") : `${list.length}`;
   const dueToday = items.filter(i => i.dl === 0);
@@ -132,6 +148,7 @@ function subjectFor(items, eventCount, today) {
     : tomorrow.length ? `${label(tomorrow)} due tomorrow`
     : later.length ? (later.every(i => i.due === later[0].due) ? `${label(later)} due ${longDate(later[0].due)}` : `${later.length} coming up`)
     : past.length ? `${past.length} past due`
+    : warranties.length ? (warranties.length === 1 ? `${clip(warranties[0].name, 40)} warranty ends ${longDate(warranties[0].due)}` : `${warranties.length} warranties ending soon`)
     : "your morning summary";
   return `${longDate(localISO(today))}: ${join([due, eventCount && plural(eventCount, "event") + " today"])}`;
 }
@@ -141,7 +158,9 @@ function compose(data, people, today, force) {
   const items = itemsFor(data, settings, people, today);
   const events = (data["fp2:events"] || []).filter(ev => ev?.date);
   const todayEvents = eventRows(events, localISO(today), people);
-  if (!items.some(i => i.triggers) && !todayEvents.length && !force) return null;
+  const warranties = warrantyItems(data, today);
+  const warrantyDue = warranties.filter(w => w.triggers);
+  if (!items.some(i => i.triggers) && !todayEvents.length && !warrantyDue.length && !force) return null;
 
   const tomorrowEvents = eventRows(events, localISO(addDays(today, 1)), people);
   const tonight = dinnerOn(data, today);
@@ -164,6 +183,7 @@ function compose(data, people, today, force) {
     { title: "Tomorrow", rows: [...tomorrowEvents, ...(nextDinner ? [{ lead: "Dinner", title: nextDinner }] : [])] },
     { title: "Coming up this week", rows: week },
     { title: "Home & Yard this week", rows: upkeepRows(data, today) },
+    { title: "Warranties ending soon", rows: warranties.map(warrantyRow) },
     { title: "Past due", tone: "late", rows: [...past.slice(0, PAST_DUE_LIMIT).map(i => dueRow(i, true)), ...(hidden > 0 ? [{ title: `And ${hidden} more in Family Hub` }] : [])] },
   ].filter(s => s.rows.length);
 
@@ -175,7 +195,7 @@ function compose(data, people, today, force) {
     footnote: oldBills ? `${plural(oldBills, "past-due bill")} ${oldBills === 1 ? "is" : "are"} not marked paid in Family Hub.` : "",
     empty: sections.length || oldBills ? "" : "Nothing due and nothing on the calendar.",
   };
-  return { subject: subjectFor(items, todayEvents.length, today), text: renderText(mail), html: renderHtml(mail) };
+  return { subject: subjectFor(items, todayEvents.length, today, warrantyDue), text: renderText(mail), html: renderHtml(mail) };
 }
 
 function renderText({ greeting, date, sections, footnote, empty }) {

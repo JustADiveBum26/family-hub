@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { localISO } from "./constants";
 import { loadCityWeather } from "./shared";
+import { EquipmentTab, EQUIP_START, warrantiesSoon } from "./equipment.jsx";
 import { YARD, SANS, COMO, MONTHS, ALL, r, UPKEEP_JOBS, LAWN_PLAN, LAWN_TOTALS, LAWN_SEASON, HOME_INFO, HOME_INFO_TODO, atNoon, jobState, HOW, lawnHow, BUY, WXKIND, ICON, mdOf, mdLabel, addDays, ordinal, monthsLabel, runStart, monthEvents, HOUSE, LAWN, LATE, TEXT, SUB, FOCUS, LAWN_AREA, upkeepState } from "./upkeepJobs.js";
 
 // Arrow keys move focus to the nearest button in that direction, since most TV
@@ -22,11 +23,11 @@ function moveFocus(scope,key){
   return true;
 }
 
-function UpkeepDisplay({upkeep,setUpkeep,save,onExit,shopList,addShop}){
+function UpkeepDisplay({upkeep,setUpkeep,save,onExit,shopList,addShop,equipment,saveEquipment}){
   const [now,setNow]=useState(new Date());
   const [wx,setWx]=useState(null);
   const [open,setOpen]=useState(null); // {kind:"job"|"month"|"day"|"lawn"|"info"|"add",...}; back = the popup to return to
-  const [form,setForm]=useState(null),[confirmDel,setConfirmDel]=useState(null),[log,setLog]=useState(null),[edit,setEdit]=useState(null),[infoEdit,setInfoEdit]=useState(null),[pickSnooze,setPickSnooze]=useState(null),[addDate,setAddDate]=useState("");
+  const [form,setForm]=useState(null),[confirmDel,setConfirmDel]=useState(null),[log,setLog]=useState(null),[edit,setEdit]=useState(null),[infoEdit,setInfoEdit]=useState(null),[pickSnooze,setPickSnooze]=useState(null),[addDate,setAddDate]=useState(""),[infoTab,setInfoTab]=useState("house"),[equipEdit,setEquipEdit]=useState(null);
   const [size,setSize]=useState(()=>({w:window.innerWidth,h:window.innerHeight}));
   const rootRef=useRef(null),panelRef=useRef(null),pushed=useRef(false),lastFocus=useRef(null);
   useEffect(()=>{const id=setInterval(()=>setNow(new Date()),30000);return()=>clearInterval(id);},[]);
@@ -42,10 +43,11 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit,shopList,addShop}){
   const goBack=()=>{setConfirmDel(null);if(open?.back)setOpen(open.back);else close();};
   useEffect(()=>{const pop=()=>{pushed.current=false;setOpen(null);};window.addEventListener("popstate",pop);return()=>window.removeEventListener("popstate",pop);},[]);
   useEffect(()=>{
-    if(open){const b=panelRef.current?.querySelector("[data-first]")||panelRef.current?.querySelector("button");b&&b.focus();if(["add","log","edit","review"].includes(open.kind)||infoEdit)return;const id=setTimeout(close,3*60*1000);return()=>clearTimeout(id);}
+    if(open){const b=panelRef.current?.querySelector("[data-first]")||panelRef.current?.querySelector("button");b&&b.focus();if(["add","log","edit","review"].includes(open.kind)||infoEdit||equipEdit)return;const id=setTimeout(close,3*60*1000);return()=>clearTimeout(id);}
     const back=lastFocus.current;if(back&&document.contains(back))back.focus();
     else if(!rootRef.current?.contains(document.activeElement))rootRef.current?.querySelector("[data-open]")?.focus();
-  },[open?.kind,open?.id,open?.off,open?.iso,open?.i,!!infoEdit]);
+  },[open?.kind,open?.id,open?.off,open?.iso,open?.i,!!infoEdit,!!equipEdit]);
+  useEffect(()=>{if(!open)setEquipEdit(null);},[open]);
   useEffect(()=>{
     const key=e=>{
       // Typing in a box: Backspace deletes and left/right move the cursor, not the page.
@@ -113,6 +115,7 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit,shopList,addShop}){
   const setOff=(id,off)=>{const j=reviewList.find(x=>x.id===id);if(j?.custom)return{custom:custom.map(c=>c.id===id?{...c,off}:c)};const ed={...edits},cur={...(ed[id]||{})};if(off)cur.off=true;else delete cur.off;if(Object.keys(cur).length)ed[id]=cur;else delete ed[id];return{edits:ed};};
   // Home info: your own copy once you edit it; the blanks to fill in sit at the end.
   const info=upkeep.info||[...HOME_INFO,{group:"To fill in",rows:HOME_INFO_TODO.map(k=>[k,""])}];
+  const gear=equipment||EQUIP_START;
   const saveInfo=()=>{commit({...upkeep,info:infoEdit.map(g=>({group:g.group,rows:g.rows.filter(([k,v])=>k.trim()||v.trim()).map(([k,v])=>[k.trim(),v.trim()])}))});setInfoEdit(null);};
   const delJob=id=>{const d={...(upkeep.done||{})},sn={...snooze},h={...hist};delete d[id];delete sn[id];delete h[id];commit({...upkeep,custom:custom.filter(x=>x.id!==id),done:d,snooze:sn,hist:h});setConfirmDel(null);goBack();};
   const snoozed=id=>snooze[id]&&snooze[id]>today;
@@ -141,6 +144,7 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit,shopList,addShop}){
   if(hard&&[12,1,2].includes(cm))heads.push(`Hard freeze ${hard.day} night (${hard.lo}°). Keep the garage door shut and drip faucets on outside walls.`);
   const wet=days.slice(0,3).find(d=>d.rain>=60);
   if(wet)heads.push(`Rain likely ${wet.day} (${wet.rain}%). Good time to watch the downspouts.`);
+  warrantiesSoon(gear,now).forEach(e=>heads.push(`${e.name} warranty ends ${e.dl===0?"today":`in ${e.dl} day${e.dl===1?"":"s"}`}. See Home info.`));
 
   // A one-line weather tip for a job that's due, from the 7-day forecast. Null when the weather doesn't change anything.
   const wxHint=j=>{if(!days.length||j.st==="done")return null;const k=j.a==="l"?"feed":WXKIND[j.id];if(!k)return null;
@@ -371,8 +375,14 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit,shopList,addShop}){
       </div>
     </>);};
 
+  const INFO_TABS=[["house","🏠 House"],["outdoor","🧰 Outdoor tools"],["indoor","🔌 Indoor appliances"]];
   const infoPanel=()=>(<>
-    <div style={{fontFamily:"Georgia,serif",fontSize:f(30),color:"#F6EBD3",marginBottom:f(10)}}>🏠 Home info</div>
+    <div style={{display:"flex",alignItems:"center",gap:f(14),flexWrap:"wrap",marginBottom:f(10)}}>
+      <div style={{fontFamily:"Georgia,serif",fontSize:f(30),color:"#F6EBD3"}}>🏠 Home info</div>
+      {!infoEdit&&!equipEdit&&<div role="tablist" aria-label="Home info sections" style={{display:"flex",gap:f(6),flexWrap:"wrap"}}>{INFO_TABS.map(([k,t])=><button key={k} role="tab" aria-selected={infoTab===k} onClick={()=>setInfoTab(k)} style={{...pill,fontSize:f(16),padding:`${f(5)}px ${f(12)}px`,background:infoTab===k?LAWN+"33":pill.background,border:`${infoTab===k?f(2):1}px solid ${infoTab===k?LAWN:"rgba(255,255,255,0.14)"}`}}>{t}</button>)}</div>}
+      {equipEdit&&<div style={{fontSize:f(18),color:SUB}}>{equipEdit.isNew?`New ${infoTab==="outdoor"?"outdoor tool":"appliance"}`:`Editing ${equipEdit.name||""}`}</div>}
+    </div>
+    {infoTab!=="house"?<EquipmentTab items={gear} save={saveEquipment} kind={infoTab} f={f} phone={phone} pill={pill} field={field} editing={equipEdit} setEditing={setEquipEdit} onClose={close} now={now}/>:<>
     <div style={{display:"grid",gridTemplateColumns:phone?"minmax(0,1fr)":"minmax(0,1fr) minmax(0,1fr)",gap:f(22),overflowY:"auto",minHeight:0,flex:1}}>
       {(infoEdit||info).map((g,gi)=><div key={gi}>
         <div style={{fontSize:f(15),color:SUB,letterSpacing:"0.1em",marginBottom:f(6)}}>{g.group.toUpperCase()}</div>
@@ -387,7 +397,7 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit,shopList,addShop}){
     <div style={{display:"flex",gap:f(12),marginTop:f(12),alignItems:"center"}}>
       {infoEdit?<><button onClick={saveInfo} style={{...pill,fontWeight:"bold",background:LAWN+"33",border:`${f(2)}px solid ${LAWN}`}}>✓ Save</button><button onClick={()=>setInfoEdit(null)} style={pill}>Cancel</button><div style={{flex:1}}/></>
       :<><button onClick={()=>setInfoEdit(info.map(g=>({...g,rows:g.rows.map(r=>[...r])})))} style={pill}>✏️ Edit info</button><div style={{flex:1}}/><button data-first="" onClick={close} style={pill}>Close</button></>}
-    </div>
+    </div></>}
   </>);
 
   const LCOLS=phone?`${f(62)}px minmax(0,1fr) ${f(80)}px`:`${f(110)}px minmax(0,1fr) ${f(100)}px ${f(150)}px ${f(160)}px ${f(120)}px`;
@@ -435,7 +445,7 @@ function UpkeepDisplay({upkeep,setUpkeep,save,onExit,shopList,addShop}){
           <div><div style={{fontSize:f(32),fontWeight:"bold",lineHeight:1}}>{wx.current.temp}°</div><div style={{fontSize:f(14),color:SUB}}>{t0?`${t0.hi}° / ${t0.lo}°`:wx.current.desc}</div></div>
           {t0&&<div style={{fontSize:f(15),color:yardDay?YARD:SUB,maxWidth:f(120),lineHeight:1.2}}>{yardDay?"Good day for yard work":"Not much of a yard day"}</div>}
         </div>}
-        <div style={{display:"grid",gridTemplateColumns:phone?"repeat(3,minmax(0,1fr))":"auto auto auto",gap:f(6),alignSelf:"flex-start",...(phone?{width:"100%"}:{})}}><button onClick={startLog} style={{...pill,fontSize:f(14),fontWeight:"bold",padding:`${f(6)}px ${f(12)}px`,color:TEXT,background:LAWN+"2E",border:`${f(2)}px solid ${LAWN}`}}>✓ Log a job</button><button onClick={startAdd} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:TEXT}}>＋ Add a job</button><button onClick={startReview} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:TEXT}}>📋 Review jobs</button><button aria-label="Home info" onClick={()=>show({kind:"info"})} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:TEXT}}>🏠 Home info</button><button onClick={onExit} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:SUB}}>✕ Exit</button></div>
+        <div style={{display:"grid",gridTemplateColumns:phone?"repeat(3,minmax(0,1fr))":"auto auto auto",gap:f(6),alignSelf:"flex-start",...(phone?{width:"100%"}:{})}}><button onClick={startLog} style={{...pill,fontSize:f(14),fontWeight:"bold",padding:`${f(6)}px ${f(12)}px`,color:TEXT,background:LAWN+"2E",border:`${f(2)}px solid ${LAWN}`}}>✓ Log a job</button><button onClick={startAdd} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:TEXT}}>＋ Add a job</button><button onClick={startReview} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:TEXT}}>📋 Review jobs</button><button aria-label="Home info" onClick={()=>{setInfoTab("house");show({kind:"info"});}} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:TEXT}}>🏠 Home info</button><button onClick={onExit} style={{...pill,fontSize:f(14),padding:`${f(6)}px ${f(12)}px`,color:SUB}}>✕ Exit</button></div>
       </div>
     </div>
     {heads.length>0&&<div style={{flexShrink:0,fontSize:f(17),color:"#CFE6FF",background:"rgba(120,170,230,0.15)",border:"1px solid rgba(120,170,230,0.35)",borderRadius:f(10),padding:`${f(5)}px ${f(14)}px`}}>⚠ {heads[0]}</div>}

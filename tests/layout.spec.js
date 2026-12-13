@@ -155,6 +155,10 @@ test.describe(`home and yard phone ${tag(PHONE)}`, () => {
     await page.getByRole("button", { name: "Home info" }).click();
     await expect(page.getByRole("dialog", { name: "Home info" })).toBeVisible();
     await expectNoSidewaysScroll(page);
+    await page.getByRole("tab", { name: "🔌 Indoor appliances" }).click();
+    await page.getByRole("button", { name: "Edit Garbage disposal" }).click();
+    await expect(page.getByLabel("Warranty ends", { exact: true })).toBeVisible();
+    await expectNoSidewaysScroll(page);
     await page.keyboard.press("Escape");
     await page.locator("button[data-open]").first().click();
     await expect(page.getByRole("dialog", { name: "Job details" }).getByText("HOW TO")).toBeVisible();
@@ -206,6 +210,17 @@ for (const vp of TVS) {
       await page.getByRole("button", { name: "Home info" }).click();
       const info = page.getByRole("dialog", { name: "Home info" });
       await expect(info.getByText("16 x 25 x 1 inch", { exact: false })).toBeVisible();
+      await info.getByRole("tab", { name: "🧰 Outdoor tools" }).click();
+      await expect(info.getByText("Pressure washer")).toBeVisible();
+      await info.getByRole("button", { name: "＋ Add an outdoor tool" }).click();
+      await info.getByLabel("Name", { exact: true }).fill("Leaf blower");
+      await info.getByLabel("Purchase date", { exact: true }).fill("2026-05-01");
+      await info.getByRole("button", { name: "2 yr" }).click();
+      await info.getByRole("button", { name: "✓ Save" }).click();
+      await expect(info.getByText("Under warranty to May 1, 2028")).toBeVisible();
+      await info.getByRole("tab", { name: "🔌 Indoor appliances" }).click();
+      await expect(info.getByText("Garbage disposal")).toBeVisible();
+      await expectNoSidewaysScroll(page);
       await page.keyboard.press("Escape");
       await expect(info).toBeHidden();
       await page.getByRole("button", { name: "＋ Add a job" }).click();

@@ -52,9 +52,23 @@ body. Read recent ones before assuming something is undocumented.
   Weekend (`sat`) jobs: Saturday or Sunday both count, so Sunday isn't late.
   Keep the street address, the neighbor's name/contact and costs out of these
   files: the repo is public.
+- `src/equipment.jsx` + `src/equipParse.js` — the 🧰 Outdoor tools and 🔌 Indoor
+  appliances tabs inside Home info (`#upkeep`). Saved as its own Firestore key,
+  `fp2:equipment`: `[{id, kind:"outdoor"|"indoor", name, brand, model, serial,
+  bought:iso, where, price, warrantyEnd:iso, warrantyNotes, manual:url, notes,
+  photos:[{id, what:"plate"|"receipt"}]}]`. Until that key exists the tabs show
+  `EQUIP_START` (generic names only). Each photo is its own document,
+  `appdata/equip-photo-<photoId>` = `{data: JPEG data URL, item, what, at}`, so
+  pictures never crowd the shared document (1 MiB limit); the Firestore backup
+  does not include them. Adding a photo loads tesseract.js from jsdelivr at
+  runtime (no package, no key) and `readLabel()` fills only empty fields
+  (model, serial, brand; store, date and total from a receipt). Serials, prices,
+  where things were bought and photos live only in Firestore, never in these files.
+  Warranties ending within 30 days show in the page's heads-up line and in the
+  morning email ("Warranties ending soon"; sends one by itself 30 and 7 days out).
 - `scripts/backup-firestore.js` — pre-deploy Firestore snapshot script.
 - `scripts/send-reminders.js` + `reminder-digest.js` — morning reminder email
-  for due to-dos and bills, plus this week's Home & Yard jobs. Runs from the private backups repo on a schedule;
+  for due to-dos and bills, plus this week's Home & Yard jobs and warranties ending soon. Runs from the private backups repo on a schedule;
   `scripts/reminders-workflow.yml` is the source copy of that workflow. It
   checks out this repo's `main`, so pushed changes take effect next run.
 
@@ -88,7 +102,7 @@ body. Read recent ones before assuming something is undocumented.
 
 Brad also uses Claude Duet (Anthropic's chief-of-staff app, also Claude, not
 Google's Duet) on this same repo, mostly for side projects like the Home & Yard
-display (`src/upkeep.jsx`, `src/upkeepJobs.js`, `#upkeep`). Duet works from this
+display (`src/upkeep.jsx`, `src/upkeepJobs.js`, `src/equipment.jsx`, `#upkeep`). Duet works from this
 GitHub repo on `main` and reads this file, so this section is the shared rulebook
 for both. Both assistants push to `main`, so:
 

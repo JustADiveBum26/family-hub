@@ -8,6 +8,21 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v101 — Tools and appliances log in Home info
+- Home info now has three tabs: 🏠 House (the old list), 🧰 Outdoor tools and
+  🔌 Indoor appliances. Each tool or appliance keeps name, brand, model, serial
+  number, purchase date, where bought, price, warranty end date, warranty notes,
+  manual link and notes. Nothing is hidden. Saved in its own key, `fp2:equipment`.
+- 📷 Photo of the serial plate / 🧾 photo of the receipt: the photo is shrunk and
+  saved as its own Firestore document, then read with tesseract.js (loaded from
+  jsdelivr only when a photo is added). What it finds fills only empty fields,
+  and it says which ones so they can be checked before saving.
+- Warranty helpers: 1, 2, 3, 5 or 10 years from the purchase date, a "Find the
+  manual" web search, and a badge for how long is left.
+- Warranties ending within 30 days show in the page's heads-up line and in a new
+  "Warranties ending soon" email section, which sends an email by itself 30 and
+  7 days before the end date.
+
 ## v100 — Home & Yard jobs in the morning email
 - New "Home & Yard this week" section in the morning email: the jobs left from
   today through the next 6 days (up to 8, then "And N more"), with Today or the

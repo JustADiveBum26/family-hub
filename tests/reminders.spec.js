@@ -190,3 +190,15 @@ test("Home & Yard jobs for the week are listed but never send an email on their 
   expect(mail.html).toContain("Home &amp; Yard this week");
   expect(section(buildEmails(data(trigger("2026-12-09")), wed, house)[0], "HOME & YARD THIS WEEK")).toBe("");
 });
+
+test("a warranty ending in 30 or 7 days sends an email and is listed for its last 30 days", () => {
+  const gear = end => ({ "fp2:equipment": [{ id: "a", kind: "outdoor", name: "Pressure washer", warrantyEnd: end, warrantyNotes: "Register first" }, { id: "b", kind: "indoor", name: "Old fan", warrantyEnd: "2026-01-01" }] });
+  expect(buildEmails(data(gear("2026-12-20")), wed, house)).toEqual([]);
+  const week = buildEmails(data(gear("2026-12-16")), wed, house)[0];
+  expect(week.subject).toContain("Pressure washer warranty ends Wed, Dec 16");
+  const list = section(week, "WARRANTIES ENDING SOON");
+  expect(list).toContain("Pressure washer warranty ends Wed, Dec 16 (In 7 days) - Register first");
+  expect(list).not.toContain("Old fan");
+  expect(buildEmails(data(gear("2027-01-08")), wed, house)).toHaveLength(1);
+  expect(section(buildEmails(data({ ...gear("2026-12-20"), ...trigger("2026-12-09") }), wed, house)[0], "WARRANTIES ENDING SOON")).toContain("In 11 days");
+});
