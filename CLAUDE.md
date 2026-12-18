@@ -29,10 +29,11 @@ body. Read recent ones before assuming something is undocumented.
   Paid dates are `toLocaleDateString()` strings, so it prefers the payment log
   entry's timestamp (`id`) and falls back to parsing "M/D/YYYY". Reads only.
 - `src/dashboards.jsx` — per-user home screens (Brad / Mary Beth / kids).
-- `src/calendar.jsx` — month calendar, event CRUD, and `EventTicker`: the slim
-  "Coming up" line (one item at a time, rotating every 6s) on home screens, the
-  public page and the TV. It replaced the big countdown tiles and "This week"
-  tile banner in v106; Brad doesn't want those oversized. Events live in
+- `src/calendar.jsx` — month calendar, event CRUD, and `CountdownStrip`: the
+  3-across countdown tiles (rotating 3 at a time) on home screens, the public
+  page, the kids' dashboards and the TV. Brad likes that tile size. The old
+  full-width "This week" banner above it is gone for good (v107): don't bring
+  back a strip where one item stretches across the whole row. Events live in
   `fp2:events`. Yearly name-only types are `birthday`, `anniversary` and `memorial`
   (🕊️ In memory, for someone who passed): `displayTitle()` in `src/eventUtils.js`
   turns a memorial into "Remembering <name>" and `yearsSince()` gives the quiet

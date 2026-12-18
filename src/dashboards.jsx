@@ -5,7 +5,7 @@ import { DAYS, MEAL_TYPES, SHOP_CATS, SHOP_STORES, makeS, makeKidS } from "./con
 import { ShoppingListView, UserHeader, ThemePicker, PersonalHomeScreen, BillsBanner, WeatherScroll } from "./shared";
 import { ChoresTab, KidChoreView, MessageBoard, SettingsTab, BillsTab, MealDetailModal, MealsTab, BradynLedger, TodoTab, SharedTodoTab, AllowanceCard, AllowanceOverview } from "./family";
 import { FinanceHub } from "./finance";
-import { CalendarTab, EventTicker } from "./calendar";
+import { CalendarTab, CountdownStrip } from "./calendar";
 
 function BradynDashboard({mealPlan,shopList,setShopList,shopRequests,setShopRequests,mealSuggestions,setMealSuggestions,mealDetails,setMealDetails,chores,setChores,messages,setMessages,appSettings,shopSettings,bradynLedger,setBradynLedger,events,setEvents,choreLog,setChoreLog,allowance,setAllowance,onLogout}){
   const [tab,setTab]=useState("home");
@@ -47,7 +47,7 @@ function BradynDashboard({mealPlan,shopList,setShopList,shopRequests,setShopRequ
     <div style={{maxWidth:900,margin:"0 auto",padding:16}}>
       <div style={{marginBottom:12}}><WeatherScroll/></div>
       {tab==="home"&&<>
-      <EventTicker events={events} S={bS} setEvents={setEvents} canEdit currentUser="bradyn"/>
+      <CountdownStrip events={events} S={bS} setEvents={setEvents} canEdit currentUser="bradyn"/>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(260px,1fr))",gap:14}}>
         <div>
           <div style={bS.card}><div style={bS.h2}>This Week's Meals</div>{DAYS.map(d=>{const m=mealPlan[d]||{},has=m.Breakfast||m.Lunch||m.Dinner;return(<div key={d} style={{display:"flex",gap:10,padding:"7px 0",borderBottom:`1px solid ${C.bg}`,alignItems:"flex-start"}}><div style={{width:64,flexShrink:0}}><div style={{fontSize:10,color:C.accent,fontFamily:"monospace"}}>{d.slice(0,3).toUpperCase()}</div></div><div style={{flex:1}}>{MEAL_TYPES.map(mt=>m[mt]&&<div key={mt} style={{display:"flex",gap:6,marginBottom:2}}><span style={{fontSize:10,color:C.sub,minWidth:50,fontFamily:"monospace"}}>{mt}</span><span style={{fontSize:12,color:C.text}}>{m[mt]}</span></div>)}{!has&&<span style={{fontSize:11,color:C.border}}>Nothing planned</span>}</div></div>);})}</div>
@@ -118,7 +118,7 @@ function ParkerTab({mealPlan,shopRequests,setShopRequests,mealSuggestions,setMea
     <div style={{maxWidth:800,margin:"0 auto",padding:16}}>
       <div style={{marginBottom:12}}><WeatherScroll/></div>
       {tab==="home"&&<div>
-        <EventTicker events={events} S={pS} setEvents={setEvents} currentUser="parker"/>
+        <CountdownStrip events={events} S={pS} setEvents={setEvents} currentUser="parker"/>
         <div style={pS.card}>
           <div style={pS.h2}>🍽 This Week's Meals</div>
           <div style={{display:"flex",flexDirection:"column",gap:8}}>
@@ -181,7 +181,7 @@ function RyderTab({mealPlan,shopRequests,setShopRequests,mealSuggestions,setMeal
       {tab==="home"&&<>
         {flash&&<div style={{textAlign:"center",padding:"14px 0",marginBottom:10}}><div style={{fontSize:48,marginBottom:4}}>{flash==="meal"?"🎉":"✅"}</div><div style={{fontSize:18,color:flash==="meal"?"#ff6b35":"#4cdf7a",fontWeight:"bold"}}>{flash==="meal"?"Sent to Mom & Dad!":"Added to the list!"}</div></div>}
         <div style={{textAlign:"center",marginBottom:16}}><div style={{fontSize:44,marginBottom:2}}>🌟</div><div style={{fontSize:30,fontWeight:"bold",color:"#ff6b35"}}>Hey Ryder!</div></div>
-        <EventTicker events={events} S={rS} setEvents={setEvents} currentUser="ryder"/>
+        <CountdownStrip events={events} S={rS} setEvents={setEvents} currentUser="ryder"/>
         <div style={rS.card}>
           <div style={rS.h2}>🍽 This Week's Meals</div>
           <div style={{display:"flex",flexDirection:"column",gap:8}}>

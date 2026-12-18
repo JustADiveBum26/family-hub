@@ -8,6 +8,18 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v107 — Countdown tiles back, wide "This week" banner gone
+- v106 went too small. What Brad didn't like was only the "This week" banner,
+  where one item stretched the whole width above the tiles; he likes the
+  3-across countdown tile size. So the slim ticker is gone, `CountdownStrip`
+  is back as before (3 at a time, rotating), and `WeeklyCelebrations` stays
+  removed.
+- The tiles now carry what the banner used to: birthdays, anniversaries and
+  In memory days in the next 30 days, plus anything flagged ⏳ countdown.
+  In memory tiles are soft lavender with the date ("Today", "Tomorrow", "Sat,
+  Dec 20") and a small "7 years" line, never a big number or "TODAY!".
+- Kids' dashboards show the tiles in place of the old banner. No data changed.
+
 ## v106 — Coming up as one slim line, not big banners
 - Brad didn't want events in the next few days shown as a giant banner. The big
   countdown tiles and the "This week" tile banner are gone. In their place is one

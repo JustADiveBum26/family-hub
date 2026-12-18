@@ -313,7 +313,7 @@ function EventForm({S,initial,defaultDate,currentUser,onSave,onCancel}){
     {f.category!=="memorial"&&<div style={{marginBottom:10}}>
       <label style={{display:"flex",gap:6,alignItems:"center",fontSize:13,color:S.T.text,cursor:"pointer"}}>
         <input type="checkbox" checked={!!f.countdown} onChange={e=>set("countdown",e.target.checked)} style={{accentColor:S.T.accent,width:16,height:16}}/>
-        ⏳ Show as countdown — days to go in the Coming Up line on home screens and the TV
+        ⏳ Show as countdown — big "days to go" tile on home screens and the TV
       </label>
     </div>}
     <div style={{marginBottom:10}}>
@@ -342,7 +342,7 @@ function EventForm({S,initial,defaultDate,currentUser,onSave,onCancel}){
 
 // ── EVENT DETAIL POPUP — click any event anywhere and see/edit it here ───────
 // The one place clicking an event leads to, from the month grid, the
-// Birthdays view, the Coming Up line, or the Upcoming Events
+// Birthdays view, the countdown tiles, or the Upcoming Events
 // widget. Shows everything on that day; when the viewer can edit (setEvents
 // + canEdit both given), each event gets Edit/Delete controls right here —
 // callers that omit setEvents/canEdit automatically get a view-only popup
@@ -374,50 +374,64 @@ function EventDetailPopup({dayKey,events,setEvents,currentUser,canEdit,S,onClose
   </ModalOverlay>);
 }
 
-// ── COMING UP TICKER — one slim line that rotates through what's coming ──────
-// Replaced the big countdown tiles and the "This week" tile banner (v106): Brad
-// wanted these the size of everything else, cycling like the weather does.
-// Shows birthdays, anniversaries and "In memory" days from today through the
-// next 14 days, plus any event flagged countdown (never a memorial). Tapping
-// the line opens that day.
-function EventTicker({events,S,big,setEvents,canEdit,currentUser}){
+// ── COUNTDOWN TILES — 3 across, rotating through the rest ────────────────────
+// Manually-flagged countdown events, plus every birthday, anniversary and "In
+// memory" day in the next 30 days, deduped and date-sorted. This is the only
+// upcoming-dates strip: the full-width "This week" banner above it was removed
+// (v107) because a single item stretched across the whole row. "In memory"
+// tiles never count down: soft color, the date instead of a big number.
+function CountdownStrip({events,S,big,setEvents,canEdit,currentUser}){
   const today=todayKey();
-  const horizon=dateKey(new Date(Date.now()+14*864e5));
+  const horizon=dateKey(new Date(Date.now()+30*864e5));
   const normalized=normalizeYearly(events,today);
+  const manual=normalized.filter(ev=>ev.countdown&&!isMemorial(ev)&&(ev.endDate||ev.date)>=today);
+  const yearly=normalized.filter(ev=>isYearlyCat(ev.category)&&ev.date>=today&&ev.date<=horizon);
   const seen=new Set();
-  const items=normalized.filter(ev=>
-    (isYearlyCat(ev.category)&&ev.date>=today&&ev.date<=horizon)||
-    (ev.countdown&&!isMemorial(ev)&&(ev.endDate||ev.date)>=today)
-  ).filter(ev=>{if(seen.has(ev.id))return false;seen.add(ev.id);return true;})
-    .sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
-  const [idx,setIdx]=useState(0);
+  const items=[...manual,...yearly].filter(ev=>{
+    if(seen.has(ev.id))return false;
+    seen.add(ev.id);return true;
+  }).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
   const [popupDay,setPopupDay]=useState(null);
+  // Cap the strip at 3 visible at a time and rotate through the rest —
+  // otherwise a busy month wraps into extra rows and eats the TV screen.
+  const pageSize=3;
+  const totalPages=Math.max(1,Math.ceil(items.length/pageSize));
+  const [page,setPage]=useState(0);
   useEffect(()=>{
-    if(items.length<=1)return;
-    const id=setInterval(()=>setIdx(i=>(i+1)%items.length),6000);
+    if(totalPages<=1)return;
+    const id=setInterval(()=>setPage(p=>(p+1)%totalPages),6000);
     return()=>clearInterval(id);
-  },[items.length]);
+  },[totalPages]);
   if(items.length===0)return null;
-  const ev=items[idx%items.length];
-  const mem=isMemorial(ev),c=catOf(ev),o=ownerOf(ev);
-  const days=Math.max(0,Math.round((parseKey(ev.date)-parseKey(today))/864e5));
-  const when=days===0?"Today":days===1?"Tomorrow":mem?fmtDayShort(ev.date):`${fmtDayShort(ev.date)} · ${days} days`;
-  const since=mem&&yearsSince(ev,ev.date);
-  const color=mem?MEMORIAL_COLOR:days===0?GOLD:o.color;
-  const fs=big?15:13;
-  return(<div style={{marginBottom:big?8:12}}>
-    <div onClick={()=>setPopupDay(ev.date)} style={{cursor:"pointer",display:"flex",alignItems:"center",gap:10,padding:big?"7px 14px":"7px 12px",borderRadius:10,background:"rgba(255,255,255,0.04)",border:`1px solid ${S.T.border}`,minWidth:0}}>
-      <span style={{fontSize:big?11:9,color:S.T.sub,fontFamily:"monospace",letterSpacing:"0.12em",flexShrink:0}}>COMING UP</span>
-      <div style={{width:3,alignSelf:"stretch",borderRadius:2,background:color,flexShrink:0}}/>
-      {ev.photo
-        ?<img src={ev.photo} alt="" style={{width:fs+9,height:fs+9,borderRadius:"50%",objectFit:"cover",flexShrink:0,opacity:mem?0.9:1}}/>
-        :<span style={{fontSize:fs,flexShrink:0,opacity:mem?0.8:1}}>{c.emoji}</span>}
-      <span style={{fontSize:fs,color:S.T.text,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",minWidth:0}}>{displayTitle(ev,ev.date)}</span>
-      <span style={{fontSize:fs-2,color:mem?S.T.sub:color,fontStyle:mem?"italic":"normal",whiteSpace:"nowrap",flexShrink:0}}>{when}{since?` · ${since}`:""}</span>
-      {items.length>1&&<span style={{marginLeft:"auto",fontSize:big?11:10,color:S.T.sub,fontFamily:"monospace",flexShrink:0}}>{idx%items.length+1}/{items.length}</span>}
+  const safePage=page%totalPages;
+  const visible=items.slice(safePage*pageSize,safePage*pageSize+pageSize);
+  return(<>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:big?14:10,marginBottom:totalPages>1?(big?6:4):14}}>
+      {visible.map(ev=>{
+        const days=Math.max(0,Math.round((parseKey(ev.date)-parseKey(today))/864e5));
+        const o=ownerOf(ev),c=catOf(ev);
+        if(isMemorial(ev)){
+          const since=yearsSince(ev,ev.date);
+          return(<div key={ev.id} onClick={()=>setPopupDay(ev.date)} style={{cursor:"pointer",background:MEMORIAL_COLOR+"10",border:`1px solid ${MEMORIAL_COLOR}40`,borderRadius:12,padding:big?"14px 18px":"9px 12px",textAlign:"center"}}>
+            {ev.photo&&<img src={ev.photo} alt="" style={{width:big?56:36,height:big?56:36,borderRadius:"50%",objectFit:"cover",margin:"0 auto 6px",display:"block",opacity:0.9}}/>}
+            <div style={{fontSize:big?16:11,color:S.T.sub,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{!ev.photo&&c.emoji+" "}{displayTitle(ev,ev.date)}</div>
+            <div style={{fontSize:big?26:16,color:MEMORIAL_COLOR,lineHeight:1.5}}>{days===0?"Today":days===1?"Tomorrow":fmtDayShort(ev.date)}</div>
+            {since&&<div style={{fontSize:big?13:10,color:S.T.sub,fontStyle:"italic"}}>{since}</div>}
+          </div>);
+        }
+        return(<div key={ev.id} onClick={()=>setPopupDay(ev.date)} style={{cursor:"pointer",background:o.color+"14",border:`1px solid ${o.color}44`,borderRadius:12,padding:big?"14px 18px":"9px 12px",textAlign:"center"}}>
+          {ev.photo&&<img src={ev.photo} alt="" style={{width:big?56:36,height:big?56:36,borderRadius:"50%",objectFit:"cover",margin:"0 auto 6px",display:"block",border:`2px solid ${o.color}`}}/>}
+          <div style={{fontSize:big?16:11,color:S.T.sub,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{!ev.photo&&c.emoji+" "}{displayTitle(ev,ev.date)}</div>
+          <div style={{fontSize:big?42:24,fontWeight:"bold",color:o.color,lineHeight:1.15}}>{days===0?"TODAY!":days}</div>
+          {days>0&&<div style={{fontSize:big?13:10,color:S.T.sub}}>{days===1?"day to go":"days to go"} · {fmtDayShort(ev.date)}</div>}
+        </div>);
+      })}
     </div>
+    {totalPages>1&&<div style={{display:"flex",justifyContent:"center",gap:6,marginBottom:14}}>
+      {Array.from({length:totalPages}).map((_,i)=><div key={i} style={{width:i===safePage?(big?16:10):(big?7:5),height:big?7:5,borderRadius:4,background:i===safePage?S.T.accent:S.T.border,transition:"width 0.3s,background 0.3s"}}/>)}
+    </div>}
     <EventDetailPopup dayKey={popupDay} events={events} setEvents={setEvents} currentUser={currentUser} canEdit={canEdit} S={S} onClose={()=>setPopupDay(null)}/>
-  </div>);
+  </>);
 }
 
 // ── UPCOMING EVENTS LIST (small widget for home screens) ──────────────────────
@@ -543,4 +557,4 @@ function CalendarTab({events,setEvents,currentUser,canEdit,S}){
   </div>);
 }
 
-export { DateField, MonthCalendar, UpcomingEvents, EventRow, CalendarTab, EventTicker, EventDetailPopup, eventsOnDay, upcomingEvents, todayKey, fmtDayLong };
+export { DateField, MonthCalendar, UpcomingEvents, EventRow, CalendarTab, CountdownStrip, EventDetailPopup, eventsOnDay, upcomingEvents, todayKey, fmtDayLong };

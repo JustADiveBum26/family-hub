@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { store } from "./store";
 import { DAYS, DSHORT, MEAL_TYPES, GOLD, BORDER, THEMES, USERS, APP_VERSION, SHOP_CATS, SHOP_STORES, fmt, todayName, billPaid, weekKeyOf, dateOfWeekDay, S, isoDateForDayName, logChoreDone, unlogChoreDone, daysUntil, canShowChoreRow, sortOpenTodos, dueLabel } from "./constants";
-import { MonthCalendar, UpcomingEvents, EventTicker, EventDetailPopup } from "./calendar";
+import { MonthCalendar, UpcomingEvents, CountdownStrip, EventDetailPopup } from "./calendar";
 
 // ── QUICK-ADD CHIP — a saved item that can be one-tap added elsewhere, with
 // delete. Shopping Staples and Meal Favorites used to hand-roll this exact
@@ -410,7 +410,7 @@ function PersonalHomeScreen({myTodos,onOpenMyTodos,sharedTodos,onOpenTodos,onOpe
   const todayMeals=mealPlan[tn]||{},tomorrowMeals=(DAYS.indexOf(tn)===6?(nextWeekPlan||{})[tomorrowName]:mealPlan[tomorrowName])||{};
   return(<div style={{padding:"0 0 16px"}}>
     <PinnedAnnouncements messages={messages} S={S}/>
-    <EventTicker events={events} S={S} setEvents={setEvents} canEdit currentUser={currentUser}/>
+    <CountdownStrip events={events} S={S} setEvents={setEvents} canEdit currentUser={currentUser}/>
     <UpcomingEvents events={events} S={S} days={7} title="📅 Coming Up This Week" setEvents={setEvents} canEdit currentUser={currentUser}/>
     <WeeklyChoreBoard chores={chores||[]} setChores={setChores} choreLog={choreLog} setChoreLog={setChoreLog} appSettings={appSettings} S={S}/>
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(250px,1fr))",gap:14}}>
@@ -511,8 +511,8 @@ function PublicHomeScreen({mealPlan,shopList,setShopList,bills,onLogin,appSettin
     <div style={{maxWidth:1300,margin:"0 auto",padding:"16px 16px"}}>
       {showShopView&&<ShoppingListView shopList={shopList} setShopList={setShopList} shopSettings={shopSettings} onClose={()=>setShowShopView(false)}/>}
       <PinnedAnnouncements messages={messages||[]} S={S}/>
-      <EventTicker events={events} S={S}/>
       {dueSoon.length>0&&<BillsBanner bills={dueSoon} S={S}/>}
+      <CountdownStrip events={events} S={S}/>
       <div style={S.card}>
         <MonthCalendar events={events} S={S} selectedKey={popupDay} onSelectDay={setPopupDay}/>
         <div style={{marginTop:10,fontSize:11,color:"#555",textAlign:"center"}}>Tap a day to see what's on it. Sign in to add or edit events.</div>
