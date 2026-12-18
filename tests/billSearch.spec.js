@@ -38,3 +38,42 @@ test("bills only left in the payment log still turn up, settle-ups don't", () =>
 test("name and date together narrow it down", () => {
   expect(names(searchBills({ bills, history, q: "electric", from: "2026-12-01", to: "2026-12-31" }))).toEqual([]);
 });
+
+import { paymentRows, monthlyTotals, monthReport, reportCSV } from "../src/billSearch.js";
+
+const at = (y, m, d) => new Date(y, m - 1, d, 10).getTime();
+const rBills = [
+  // Due in November, but Brad paid his half Dec 2 and Mary Beth hers Nov 28.
+  { id: 10, name: "Electric", category: "Utilities", owner: "shared", amount: 100, dueDate: "2026-11-30", bradPaid: true, bradPaidDate: "12/2/2026", maryBethPaid: true, maryBethPaidDate: "11/28/2026" },
+  { id: 11, name: "Phone", category: "Phone", owner: "brad", amount: 80, dueDate: "2026-12-15", bradPaid: true, bradPaidDate: "12/10/2026" },
+  { id: 12, name: "Car", category: "Auto", owner: "maryBeth", amount: 300, dueDate: "2026-12-20" },
+  { id: 13, name: "Old v70", owner: "shared", amount: 60, dueDate: "2026-12-01", paidBy: "maryBeth", bradPaid: true, maryBethPaid: true, maryBethPaidDate: "12/1/2026", bradPaidDate: "12/1/2026" },
+];
+const rLog = [
+  { id: at(2026, 12, 3), billId: 10, billName: "Electric", person: "brad", amount: 50, date: "12/3/2026", dueDate: "2026-11-30" },
+  { id: at(2026, 12, 5), billId: 77, billName: "Phone", person: "brad", amount: 75, date: "12/5/2026", dueDate: "2026-11-15" },
+  { id: at(2026, 12, 6), type: "settle", person: "maryBeth", amount: 20, date: "12/6/2026" },
+];
+
+test("payments go by the day paid, with each person's part", () => {
+  const rows = paymentRows({ bills: rBills, history: rLog, templates: [] });
+  const dec = monthReport(rows, "2026-12", rLog);
+  expect(dec.by.brad.list.map(r => [r.name, r.iso, r.amount])).toEqual([["Electric", "2026-12-03", 50], ["Phone", "2026-12-05", 75], ["Phone", "2026-12-10", 80]]);
+  expect(dec.by.maryBeth.list.map(r => [r.name, r.amount])).toEqual([["Old v70", 60]]);
+  expect(dec.total).toBe(265);
+  expect(dec.late).toBe(2);
+  expect(dec.payBacks).toEqual([{ person: "maryBeth", iso: "2026-12-06", amount: 20 }]);
+  expect(dec.cats.map(c => [c.cat, c.total])).toEqual([["Phone", 155], ["Other", 60], ["Utilities", 50]]);
+  expect(monthReport(rows, "2026-11").by.maryBeth.total).toBe(50);
+});
+
+test("monthly totals line up oldest to newest per person", () => {
+  const rows = paymentRows({ bills: rBills, history: rLog });
+  const t = monthlyTotals(rows, "2026-12", 3);
+  expect(t.map(m => [m.mk, m.brad, m.maryBeth])).toEqual([["2026-10", 0, 0], ["2026-11", 0, 50], ["2026-12", 205, 60]]);
+});
+
+test("CSV has a header and keeps commas inside quotes", () => {
+  const csv = reportCSV([{ iso: "2026-12-03", name: "Water, sewer", payee: "", category: "Utilities", person: "brad", amount: 50, dueDate: "2026-11-30" }], { brad: "Brad" });
+  expect(csv.split("\n")).toEqual(["Date paid,Bill,Payee,Category,Paid by,Amount,Due date", '2026-12-03,"Water, sewer",,Utilities,Brad,50.00,2026-11-30']);
+});

@@ -20,8 +20,12 @@ body. Read recent ones before assuming something is undocumented.
 - `src/App.jsx` — top-level routing/auth state, `#tv` hash toggles TV kiosk mode.
 - `src/family.jsx` — the bulk of the app: chores, meal plan, shopping,
   settings, bills. Largest file (~1600 lines).
-- `src/billSearch.js` — `searchBills()` / `paidISO()` for the 🔍 Search card in
-  the Bills tab (name or payee, date paid). No React, tested in `tests/billSearch.spec.js`.
+- `src/billSearch.js` — bill payment logic with no React, tested in
+  `tests/billSearch.spec.js`: `paymentRows()` (one row per person per payment:
+  who paid, day, their part), `searchBills()` / `paidISO()` for the 🔍 Search card,
+  and `monthlyTotals()` / `monthReport()` / `reportCSV()` for 📊 Reports.
+- `src/billReports.jsx` — the 📊 Reports card in the Bills tab: what each person
+  paid, grouped by the month it was paid (not due), with charts and a CSV download.
   Paid dates are `toLocaleDateString()` strings, so it prefers the payment log
   entry's timestamp (`id`) and falls back to parsing "M/D/YYYY". Reads only.
 - `src/dashboards.jsx` — per-user home screens (Brad / Mary Beth / kids).

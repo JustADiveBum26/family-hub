@@ -8,6 +8,22 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v104 — Bill reports: who paid what, by the month it was paid
+- Brad couldn't easily see everything paid in December when some of those bills
+  were due in November. The Bills tab has a new 📊 Reports button. It groups
+  payments by the day each person marked their part paid, not the due date.
+- Charts: a 12-month stacked bar chart (Brad blue, Mary Beth pink; tap a month
+  to open it), a Brad vs Mary Beth split bar, and spending by category.
+- The month view has totals per person and a list for each of them: date
+  paid, bill, due date ("paid late" in orange), category, payee and amount.
+  Everyone / Brad / Mary Beth chips, ◀ ▶ month arrows, a year-to-date line,
+  and ⬇ Download CSV of that month's payments.
+- "Per person" means who paid: each person's part of a bill (half of a shared
+  one). Pay-backs between them are listed but not counted.
+- 🔍 Search gets quick "This month / Last month / This year" paid-date picks.
+- `paymentRows()` in `src/billSearch.js` is now the one place payments are
+  worked out; search and reports both use it. Read-only, no data changes.
+
 ## v103 — Search bills by name or date paid
 - Brad wanted to look up bills by name or by the day they were paid. The Bills
   tab has a new 🔍 Search button next to Month Summary. It opens a card with a
