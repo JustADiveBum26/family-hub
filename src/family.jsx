@@ -6,6 +6,7 @@ import { DayPills, QuickAddChip, SavedListCard, ApprovalRow, EditFormCard, DueTa
 import { DateField } from "./calendar";
 import { ModalOverlay } from "./modalOverlay";
 import { RECIPE_LIBRARY } from "./recipeLibrary";
+import { searchBills } from "./billSearch";
 
 // ── CHORE LEADERBOARD — this week's points + a daily-completion streak ───────
 function ChoreLeaderboard({chores,choreLog,S}){
@@ -897,6 +898,7 @@ function BillsTab({bills,setBills,billHistory,setBillHistory,billTemplates,setBi
   const [yearOf,setYearOf]=useState(null),[onlyMine,setOnlyMine]=useState(false);
   const [showList,setShowList]=useState(false),[tplEdit,setTplEdit]=useState(null);
   const [openMonths,setOpenMonths]=useState({}),[openHist,setOpenHist]=useState({});
+  const [showSearch,setShowSearch]=useState(false),[sq,setSq]=useState({q:"",from:"",to:""});
   const save=u=>{setBills(u);store.save("fp2:bills",u);};
   const saveHistory=u=>{setBillHistory(u);store.save("fp2:billHistory",u);};
   const saveTpls=u=>{setBillTemplates(u);store.save("fp2:billTemplates",u);};
@@ -1059,6 +1061,7 @@ function BillsTab({bills,setBills,billHistory,setBillHistory,billTemplates,setBi
         {me&&<button style={onlyMine?{...S.btn(PCOL[me])}:S.btnGhost} onClick={()=>setOnlyMine(!onlyMine)}>{onlyMine?`✓ Only ${nm[me]}'s`:"Only mine"}</button>}
         <button style={S.btnGhost} onClick={()=>{setShowList(!showList);setTplEdit(null);}}>{showList?"Hide List":`📋 My Bill List${templates.length?` (${templates.length})`:""}`}</button>
         <button style={S.btnGhost} onClick={()=>setShowHistory(!showHistory)}>{showHistory?"Hide History":`History${paidBills.length>0?` (${paidBills.length})`:""}`}</button>
+        <button style={showSearch?S.btn():S.btnGhost} onClick={()=>setShowSearch(!showSearch)}>{showSearch?"Hide Search":"🔍 Search"}</button>
         <button style={S.btnGhost} onClick={()=>setShowSummary(true)}>🧾 Month Summary</button>
         <button style={S.btn()} onClick={()=>{setForm(blank);setShowForm(!showForm);}}>{showForm?"Cancel":"+ Add Bill"}</button>
       </div>
@@ -1067,6 +1070,39 @@ function BillsTab({bills,setBills,billHistory,setBillHistory,billTemplates,setBi
       <span style={{fontSize:12,color:S.T.sub,marginRight:2}}>Quick add:</span>
       {templates.map(t=><button key={t.id} style={chip} onClick={()=>openAddFrom(t)}>+ {t.name}</button>)}
     </div>}
+    {showSearch&&(()=>{
+      const on=sq.q.trim()||sq.from||sq.to,found=on?searchBills({bills,history:billHistory,...sq}):[],top=found.slice(0,50);
+      const day=iso=>iso?new Date(iso+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}):"";
+      return(<div style={S.card}>
+        <div style={{...S.h2,...S.row,flexWrap:"wrap",gap:8}}><span>🔍 Search Bills</span>{on&&<button style={{...S.btnGhost,padding:"4px 10px",fontSize:12}} onClick={()=>setSq({q:"",from:"",to:""})}>Clear</button>}</div>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:10,marginBottom:6}}>
+          <div><div style={S.label}>Bill name or payee</div><input style={S.input} list="bill-names" placeholder="e.g. Electric" value={sq.q} onChange={e=>setSq({...sq,q:e.target.value})}/></div>
+          <div><div style={S.label}>Paid on or after</div><input style={S.input} type="date" value={sq.from} onChange={e=>setSq({...sq,from:e.target.value})}/></div>
+          <div><div style={S.label}>Paid on or before</div><input style={S.input} type="date" value={sq.to} onChange={e=>setSq({...sq,to:e.target.value})}/></div>
+        </div>
+        <div style={{fontSize:11,color:S.T.sub,marginBottom:10}}>Fill in one date to see bills paid that day, or both for a range. With a date, only paid bills show.</div>
+        {!on?<div style={{color:S.T.sub,fontSize:13}}>Type a bill name or pick a date paid.</div>
+        :found.length===0?<div style={{color:S.T.sub,fontSize:13}}>No bills match.</div>
+        :<>
+          <div style={{fontSize:12,color:S.T.sub,marginBottom:6}}>{found.length} bill{found.length===1?"":"s"} · <b style={{color:GOLD,fontFamily:"monospace"}}>{fmt(found.reduce((s,r)=>s+r.amount,0))}</b>{found.length>top.length?` · showing the newest ${top.length}`:""}</div>
+          {top.map(r=>{const paid=r.bill?billPaid(r.bill):true;return(<div key={r.key} style={{...S.row,flexWrap:"wrap",gap:8,padding:"7px 0",borderBottom:`1px solid ${S.T.border}`,alignItems:"flex-start"}}>
+            <div style={{flex:1,minWidth:0}}>
+              <div style={{display:"flex",gap:6,alignItems:"center",flexWrap:"wrap"}}>
+                <span onClick={()=>setYearOf(r.name)} title="See this bill month by month" style={{fontSize:14,color:S.T.text,fontWeight:"bold",cursor:"pointer",textDecoration:"underline dotted",textUnderlineOffset:3}}>{r.name}</span>
+                {paid?<span style={S.tag("#4CAF50")}>PAID</span>:<span style={S.tag("#FF9800")}>{r.pays.length?"PART PAID":"OPEN"}</span>}
+                {!r.bill&&<span style={{fontSize:11,color:S.T.sub}}>from Payment Log</span>}
+              </div>
+              <div style={{fontSize:11,color:S.T.sub,display:"flex",gap:10,flexWrap:"wrap",marginTop:2}}>
+                {r.dueDate&&<span>Due {day(r.dueDate)}</span>}
+                {r.payee&&<span>{r.payee}</span>}
+                {r.pays.map((p,i)=><span key={i} style={{color:PCOL[p.person]}}>{nm[p.person]} paid {day(p.iso)||"(no date)"}</span>)}
+              </div>
+            </div>
+            <span style={{fontSize:15,color:paid?"#4CAF50":GOLD,fontFamily:"monospace",fontWeight:"bold",flexShrink:0}}>{fmt(r.amount)}</span>
+          </div>);})}
+        </>}
+      </div>);
+    })()}
     {showList&&<div style={S.card}>
       <div style={{...S.h2,...S.row,flexWrap:"wrap",gap:8}}>
         <span>My Bill List ({templates.length})</span>

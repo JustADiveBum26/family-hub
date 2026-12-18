@@ -8,6 +8,18 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v103 — Search bills by name or date paid
+- Brad wanted to look up bills by name or by the day they were paid. The Bills
+  tab has a new 🔍 Search button next to Month Summary. It opens a card with a
+  name box (partial, any case, also matches the payee) and "Paid on or after" /
+  "Paid on or before" dates: one date finds bills paid that day, two a range.
+- Results cover open and paid bills, newest first, with due date, who paid on
+  which day, the amount, and a count and total at the top (first 50 shown).
+  Tapping a name opens the month-by-month view. Bills cleared with "Delete All
+  Paid" still turn up from the Payment Log.
+- Logic lives in `src/billSearch.js` (no React) with tests. Nothing new is
+  saved and no Firestore data changed.
+
 ## v102 — Tools and appliances as photo tiles
 - Brad didn't like the plain list, so the Outdoor tools and Indoor appliances
   tabs are now a grid of tiles (4 across on the TV, 2 on a phone): the item's
