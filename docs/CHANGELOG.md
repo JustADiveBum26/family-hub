@@ -8,6 +8,19 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v106 — Coming up as one slim line, not big banners
+- Brad didn't want events in the next few days shown as a giant banner. The big
+  countdown tiles and the "This week" tile banner are gone. In their place is one
+  slim "COMING UP" line, the height of a normal row, that rotates through items
+  every 6 seconds (like the weather) with a 1/4 counter. Tap it to open that day.
+- It covers birthdays, anniversaries and In memory days from today through the
+  next 14 days, plus anything flagged ⏳ countdown (never a memorial). It reads
+  Today / Tomorrow / "Sat, Dec 20 · 3 days"; memorials stay soft and italic.
+- Used on Brad's and Mary Beth's home screens, the public page, the kids'
+  dashboards and the TV (where it frees up two rows for the calendar).
+  `CountdownStrip` and `WeeklyCelebrations` were removed; `EventTicker` replaces
+  both. No saved data changed.
+
 ## v105 — "In memory" yearly dates
 - Brad keeps dates tied to someone's passing in the calendar, and they showed
   like a party: 💍 Anniversary, "7th Anniversary", the pink tile and the 🎉 THIS

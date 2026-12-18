@@ -4,7 +4,7 @@
 import { useState, useEffect, useRef } from "react";
 import { DAYS, GOLD, USERS, todayName, billPaid, weekKeyOf, dateOfWeekDay, todayISO, localISO, daysUntil, canShowChoreRow, sortOpenTodos, THEMES, makeS } from "./constants";
 import { WeatherScroll, DueTag } from "./shared";
-import { MonthCalendar, EventRow, CountdownStrip, WeeklyCelebrations, EventDetailPopup, eventsOnDay } from "./calendar";
+import { MonthCalendar, EventRow, EventTicker, EventDetailPopup, eventsOnDay } from "./calendar";
 
 // Same palette as makeS("dark") — imported rather than hand-typed so it can't
 // silently drift from the shared theme the way tvS's style keys once did.
@@ -158,8 +158,7 @@ function TVDisplay({mealPlan,nextWeekPlan,events,shopList,bills,messages,chores,
     {pinned.length>0&&<div style={{...tvS.alert(GOLD),display:"flex",gap:12,flexWrap:"wrap",padding:"8px 14px",marginBottom:6,flexShrink:0}}>
       {pinned.map(m=><div key={m.id} style={{fontSize:13}}>📌 <strong style={{color:GOLD}}>{m.authorLabel}:</strong> {m.text}</div>)}
     </div>}
-    <div style={{flexShrink:0}}><WeeklyCelebrations events={events} S={tvS}/></div>
-    <div style={{flexShrink:0}}><CountdownStrip events={events} S={tvS}/></div>
+    <div style={{flexShrink:0}}><EventTicker events={events} S={tvS} big/></div>
     {/* Main: fills whatever height is left — never pushes the sign-in row off-screen */}
     <div style={{display:"grid",gridTemplateColumns:"minmax(0,54fr) minmax(0,46fr)",gap:14,flex:"1 1 auto",minHeight:0}}>
       {/* Left: full month calendar */}
