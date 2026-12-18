@@ -29,7 +29,12 @@ body. Read recent ones before assuming something is undocumented.
   Paid dates are `toLocaleDateString()` strings, so it prefers the payment log
   entry's timestamp (`id`) and falls back to parsing "M/D/YYYY". Reads only.
 - `src/dashboards.jsx` — per-user home screens (Brad / Mary Beth / kids).
-- `src/calendar.jsx` — month calendar, event CRUD, countdown strip.
+- `src/calendar.jsx` — month calendar, event CRUD, countdown strip. Events live in
+  `fp2:events`. Yearly name-only types are `birthday`, `anniversary` and `memorial`
+  (🕊️ In memory, for someone who passed): `displayTitle()` in `src/eventUtils.js`
+  turns a memorial into "Remembering <name>" and `yearsSince()` gives the quiet
+  "N years" line. Keep memorials out of anything celebratory (countdown tiles,
+  "TODAY!", 🎉, ordinals); `isCelebration()` vs `isMemorial()` draws that line.
 - `src/finance.jsx` — Finance tab. Planned: it reads Bills (one way) first,
   and the two merge later. Don't cross-wire it into other tabs: Finance
   figures stay inside Finance.

@@ -8,6 +8,22 @@ replacement for it.
 
 Add one entry here per `vNN` commit going forward.
 
+## v105 — "In memory" yearly dates
+- Brad keeps dates tied to someone's passing in the calendar, and they showed
+  like a party: 💍 Anniversary, "7th Anniversary", the pink tile and the 🎉 THIS
+  WEEK banner. There's now a third yearly type, 🕊️ In memory (`category:
+  "memorial"`), in the event form's Type list and the quick-add card (now
+  "Add a Yearly Date").
+- It shows as "Remembering <name>" (no ordinal, no "Anniversary"). The optional
+  year is "Year they passed" and only adds a small "7 years" line.
+- Quiet look everywhere: soft lavender tile in the This Week banner (no gold
+  TODAY, no ring around the photo, banner reads 🕊️ THIS WEEK when it's only
+  remembrance days, plain THIS WEEK when mixed), never in the countdown tiles,
+  its own "🕊️ In Memory" card under the Birthdays tab, and "Remembering …" in
+  the morning email. Notes and a photo are allowed on it.
+- No saved data changed. An existing event switches over by editing it and
+  picking In memory as the Type (then the name field should be just the name).
+
 ## v104 — Bill reports: who paid what, by the month it was paid
 - Brad couldn't easily see everything paid in December when some of those bills
   were due in November. The Bills tab has a new 📊 Reports button. It groups

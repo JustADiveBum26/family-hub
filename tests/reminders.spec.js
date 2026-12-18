@@ -123,6 +123,20 @@ test("birthdays later in the week are listed under coming up", () => {
   expect(section(buildEmails(d, wed, house)[0], "COMING UP THIS WEEK")).toContain("Aunt Jo's Birthday (Sat, Dec 12)");
 });
 
+test("in memory days read as remembrance, never as a numbered anniversary", () => {
+  const d = data({
+    ...trigger("2026-12-09"),
+    "fp2:events": [
+      event("Grandpa Joe", "2019-12-09", { owners: [], category: "memorial", originYear: 2019, repeatYearly: true }),
+      event("Aunt May", "2001-12-12", { owners: [], category: "memorial", repeatYearly: true }),
+    ],
+  });
+  const mail = buildEmails(d, wed, house)[0];
+  expect(section(mail, "TODAY'S CALENDAR")).toContain("Remembering Grandpa Joe");
+  expect(section(mail, "COMING UP THIS WEEK")).toContain("Remembering Aunt May (Sat, Dec 12)");
+  expect(mail.text).not.toMatch(/Anniversary|Birthday|\d+(st|nd|rd|th) /);
+});
+
 test("dinner tonight and tomorrow, across the week boundary", () => {
   const d = data({
     ...trigger("2026-12-13"),

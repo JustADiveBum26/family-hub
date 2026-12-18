@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { store } from "./store";
 import { USERS, GOLD, localISO, todayISO } from "./constants";
 import { ModalOverlay } from "./modalOverlay";
-import { fmtTime, displayTitle, eventsOnDay } from "./eventUtils";
+import { fmtTime, displayTitle, eventsOnDay, isMemorial, yearsSince } from "./eventUtils";
 
 const OWNERS=[{key:"family",label:"Family",emoji:"👨‍👩‍👦‍👦",color:GOLD},...USERS];
 // Fallback when an event isn't tagged to anyone — a grandparent's birthday isn't
@@ -15,6 +15,7 @@ const UNASSIGNED={key:"unassigned",label:"Not specific to us",emoji:"🎉",color
 const EVENT_CATS=[
   {key:"birthday",label:"Birthday",emoji:"🎂"},
   {key:"anniversary",label:"Anniversary",emoji:"💍"},
+  {key:"memorial",label:"In memory",emoji:"🕊️"},
   {key:"work",label:"Work",emoji:"💼"},
   {key:"school",label:"School",emoji:"🎒"},
   {key:"sports",label:"Sports",emoji:"⚽"},
@@ -26,6 +27,13 @@ const EVENT_CATS=[
   {key:"movie",label:"Movie / Show",emoji:"🎬"},
   {key:"other",label:"Other",emoji:"📌"},
 ];
+// Yearly name-only types. Birthdays and anniversaries are celebrations; "In
+// memory" days are for someone who passed, so they get a soft color and never
+// the party look (no "TODAY!", no countdown, no ordinal).
+const YEARLY_CATS=["birthday","anniversary","memorial"];
+const isYearlyCat=c=>YEARLY_CATS.includes(c);
+const isCelebration=ev=>ev.category==="birthday"||ev.category==="anniversary";
+const MEMORIAL_COLOR="#9C97BE";
 const WEEK_HEAD=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 
 // Aliased onto the shared constants.js date helpers (same "YYYY-MM-DD" local
@@ -169,19 +177,21 @@ function DateField({S,label,value,onChange,placeholder="Pick a date",compact}){
 // instead of/alongside the inline canEdit buttons — used by every list that
 // wants "click to see full details" rather than editing right in the list.
 function EventRow({ev,S,showDate,canEdit,onEdit,onDelete,onDeleteSeries,occKey,onClick}){
-  const os=evOwners(ev),o=os[0]||OWNERS[0],c=catOf(ev);
+  const os=evOwners(ev),o=os[0]||OWNERS[0],c=catOf(ev),mem=isMemorial(ev);
   const multi=ev.endDate&&ev.endDate!==ev.date;
+  const since=mem&&yearsSince(ev,occKey||ev.date);
   return(<div onClick={onClick} style={{display:"flex",gap:10,padding:"9px 0",borderBottom:`1px solid ${S.T.border}`,alignItems:"flex-start",cursor:onClick?"pointer":"default"}}>
     <div style={{width:4,alignSelf:"stretch",borderRadius:2,background:os.length>1?`linear-gradient(${os.map(x=>x.color).join(",")})`:o.color,flexShrink:0}}/>
     {ev.photo&&<img src={ev.photo} alt="" style={{width:40,height:40,borderRadius:8,objectFit:"cover",flexShrink:0}}/>}
     <div style={{flex:1,minWidth:0}}>
       <div style={{fontSize:14,color:S.T.text,fontWeight:"bold"}}>{c.emoji} {displayTitle(ev,occKey)}</div>
       <div style={{fontSize:11,color:S.T.sub,marginTop:2,display:"flex",gap:8,flexWrap:"wrap"}}>
-        {os.map(x=><span key={x.key} style={{color:x.color}}>{x.emoji} {x.label}</span>)}
+        {os.filter(x=>!(mem&&x.key==="unassigned")).map(x=><span key={x.key} style={{color:x.color}}>{x.emoji} {x.label}</span>)}
         {showDate&&<span>{fmtDayShort(ev.date)}{multi?" → "+fmtDayShort(ev.endDate):""}</span>}
         {ev.time&&<span>{fmtTime(ev.time)}{ev.endTime?" – "+fmtTime(ev.endTime):""}</span>}
         {!showDate&&multi&&<span>thru {fmtDayShort(ev.endDate)}</span>}
-        {ev.repeatYearly&&<span>🎂 yearly</span>}
+        {ev.repeatYearly&&<span>{mem?"every year":"🎂 yearly"}</span>}
+        {since&&<span>{since}</span>}
       </div>
       {ev.notes&&<div style={{fontSize:11,color:S.T.sub,marginTop:2,fontStyle:"italic"}}>{ev.notes}</div>}
     </div>
@@ -256,9 +266,10 @@ function EventForm({S,initial,defaultDate,currentUser,onSave,onCancel}){
     <div style={{fontSize:14,color:S.T.accent,fontWeight:"bold",marginBottom:10}}>{initial?"Edit Event":"Add to Family Calendar"}</div>
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:10,marginBottom:10}}>
       <div style={{gridColumn:"1/-1"}}>
-        <div style={S.label}>{f.category==="birthday"?"Whose birthday? *":f.category==="anniversary"?"Whose/what anniversary? *":"What *"}</div>
-        <input style={S.input} placeholder={f.category==="birthday"?"e.g. Mary Beth":f.category==="anniversary"?"e.g. Brad & Mary Beth, or Our Wedding":"e.g. Brad works 3–11, Parker's game..."} value={f.title} onChange={e=>set("title",e.target.value)}/>
+        <div style={S.label}>{f.category==="birthday"?"Whose birthday? *":f.category==="anniversary"?"Whose/what anniversary? *":f.category==="memorial"?"Who are we remembering? *":"What *"}</div>
+        <input style={S.input} placeholder={f.category==="birthday"?"e.g. Mary Beth":f.category==="anniversary"?"e.g. Brad & Mary Beth, or Our Wedding":f.category==="memorial"?"e.g. Grandpa Joe":"e.g. Brad works 3–11, Parker's game..."} value={f.title} onChange={e=>set("title",e.target.value)}/>
         {(f.category==="birthday"||f.category==="anniversary")&&<div style={{fontSize:10,color:S.T.sub,marginTop:3}}>Just the name — "{f.category==="birthday"?"Birthday":"Anniversary"}" and the age/year get added automatically.</div>}
+        {f.category==="memorial"&&<div style={{fontSize:10,color:S.T.sub,marginTop:3}}>Just the name — it shows as "Remembering {f.title.trim()||"…"}" each year, with a soft look instead of the party one.</div>}
       </div>
       <div style={{gridColumn:"1/-1"}}>
         <div style={S.label}>Who is this for? (optional — tap to select, tap again to clear)</div>
@@ -269,20 +280,22 @@ function EventForm({S,initial,defaultDate,currentUser,onSave,onCancel}){
           );})}
         </div>
       </div>
-      <div><div style={S.label}>Type</div><select style={S.select} value={f.category} onChange={e=>{const cat=e.target.value;setF(x=>({...x,category:cat,repeatYearly:(cat==="birthday"||cat==="anniversary")?true:x.repeatYearly}));setErr("");}}>{EVENT_CATS.map(c=><option key={c.key} value={c.key}>{c.emoji} {c.label}</option>)}</select></div>
-      {(f.category==="birthday"||f.category==="anniversary")&&<div>
-        <div style={S.label}>{f.category==="birthday"?"Year of Birth (optional)":"Year of Anniversary (optional)"}</div>
+      <div><div style={S.label}>Type</div><select style={S.select} value={f.category} onChange={e=>{const cat=e.target.value;setF(x=>({...x,category:cat,repeatYearly:isYearlyCat(cat)?true:x.repeatYearly,countdown:cat==="memorial"?false:x.countdown}));setErr("");}}>{EVENT_CATS.map(c=><option key={c.key} value={c.key}>{c.emoji} {c.label}</option>)}</select></div>
+      {isYearlyCat(f.category)&&<div>
+        <div style={S.label}>{f.category==="birthday"?"Year of Birth (optional)":f.category==="memorial"?"Year they passed (optional)":"Year of Anniversary (optional)"}</div>
         <input style={S.input} type="number" placeholder="e.g. 1990" min="1900" max={new Date().getFullYear()} value={f.originYear} onChange={e=>set("originYear",e.target.value)}/>
-        <div style={{fontSize:10,color:S.T.sub,marginTop:3}}>{f.category==="birthday"?"Shows the age turning each year":"Shows which anniversary it is each year"}</div>
+        <div style={{fontSize:10,color:S.T.sub,marginTop:3}}>{f.category==="birthday"?"Shows the age turning each year":f.category==="memorial"?"Shows how many years it's been, in small text":"Shows which anniversary it is each year"}</div>
       </div>}
-      {(f.category==="birthday"||f.category==="anniversary")&&f.title.trim()&&<div style={{gridColumn:"1/-1",fontSize:12,color:S.T.accent}}>
+      {isYearlyCat(f.category)&&f.title.trim()&&<div style={{gridColumn:"1/-1",fontSize:12,color:f.category==="memorial"?MEMORIAL_COLOR:S.T.accent}}>
         Will show as: <strong>{displayTitle({title:f.title.trim(),category:f.category,originYear:f.originYear?+f.originYear:null},f.date)}</strong>
       </div>}
       <DateField S={S} label="Date *" value={f.date} onChange={v=>set("date",v)}/>
-      {f.category!=="birthday"&&f.category!=="anniversary"&&<>
+      {!isYearlyCat(f.category)&&<>
         <DateField S={S} label="End date (optional)" value={f.endDate} onChange={v=>set("endDate",v)} placeholder="No end date"/>
         <div><div style={S.label}>Start time (optional)</div><input style={S.input} type="time" value={f.time} onChange={e=>set("time",e.target.value)}/></div>
         <div><div style={S.label}>End time (optional)</div><input style={S.input} type="time" value={f.endTime} onChange={e=>set("endTime",e.target.value)}/></div>
+      </>}
+      {(!isYearlyCat(f.category)||f.category==="memorial")&&<>
         <div style={{gridColumn:"1/-1"}}><div style={S.label}>Notes</div><input style={S.input} placeholder="Anything the family should know..." value={f.notes} onChange={e=>set("notes",e.target.value)}/></div>
         <div style={{gridColumn:"1/-1"}}>
           <div style={S.label}>Photo (optional)</div>
@@ -297,16 +310,16 @@ function EventForm({S,initial,defaultDate,currentUser,onSave,onCancel}){
         </div>
       </>}
     </div>
-    <div style={{marginBottom:10}}>
+    {f.category!=="memorial"&&<div style={{marginBottom:10}}>
       <label style={{display:"flex",gap:6,alignItems:"center",fontSize:13,color:S.T.text,cursor:"pointer"}}>
         <input type="checkbox" checked={!!f.countdown} onChange={e=>set("countdown",e.target.checked)} style={{accentColor:S.T.accent,width:16,height:16}}/>
         ⏳ Show as countdown — big "days to go" tile on home screens and the TV
       </label>
-    </div>
+    </div>}
     <div style={{marginBottom:10}}>
       <label style={{display:"flex",gap:6,alignItems:"center",fontSize:13,color:S.T.text,cursor:"pointer"}}>
         <input type="checkbox" checked={!!f.repeatYearly} onChange={e=>{const on=e.target.checked;setF(x=>({...x,repeatYearly:on,repeatWeekly:on?false:x.repeatWeekly}));setErr("");}} style={{accentColor:S.T.accent,width:16,height:16}}/>
-        🎂 Repeats every year — birthdays, anniversaries. No need to re-add it annually.
+        🎂 Repeats every year — birthdays, anniversaries, remembrance days. No need to re-add it annually.
       </label>
     </div>
     {!initial&&!f.repeatYearly&&<div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap",marginBottom:10}}>
@@ -363,7 +376,7 @@ function EventDetailPopup({dayKey,events,setEvents,currentUser,canEdit,S,onClose
 
 // ── COUNTDOWN TILES — events flagged "countdown" show big days-to-go numbers ──
 // Manually-flagged countdown events, plus every birthday/anniversary coming
-// up in the next 30 days — merged into one deduped, date-sorted set of tiles
+// up in the next 30 days ("In memory" days never count down) — merged into one deduped, date-sorted set of tiles
 // (an event flagged countdown AND a birthday only shows once). Laid out 3 per
 // row; anything past 3 just flows onto additional rows below, and a tile
 // drops out on its own once the date passes.
@@ -371,8 +384,8 @@ function CountdownStrip({events,S,big,setEvents,canEdit,currentUser}){
   const today=todayKey();
   const horizon=dateKey(new Date(Date.now()+30*864e5));
   const normalized=normalizeYearly(events,today);
-  const manual=normalized.filter(ev=>ev.countdown&&(ev.endDate||ev.date)>=today);
-  const birthdays=normalized.filter(ev=>(ev.category==="birthday"||ev.category==="anniversary")&&ev.date>=today&&ev.date<=horizon);
+  const manual=normalized.filter(ev=>ev.countdown&&!isMemorial(ev)&&(ev.endDate||ev.date)>=today);
+  const birthdays=normalized.filter(ev=>isCelebration(ev)&&ev.date>=today&&ev.date<=horizon);
   const seen=new Set();
   const items=[...manual,...birthdays].filter(ev=>{
     if(seen.has(ev.id))return false;
@@ -415,7 +428,8 @@ function CountdownStrip({events,S,big,setEvents,canEdit,currentUser}){
 // ── THIS WEEK'S BIRTHDAYS & ANNIVERSARIES — prominent homepage banner ─────────
 // Sunday–Saturday, matching the calendar's week. Picks up both yearly-recurring
 // birthdays/anniversaries (matched by month/day regardless of year) and any
-// one-off event someone tagged with those categories.
+// one-off event someone tagged with those categories. "In memory" days show
+// here too, but quietly: soft color, no gold TODAY, no party emoji overhead.
 function WeeklyCelebrations({events,S,big,setEvents,canEdit,currentUser}){
   const now=new Date();
   const start=new Date(now);start.setDate(now.getDate()-now.getDay());
@@ -423,17 +437,29 @@ function WeeklyCelebrations({events,S,big,setEvents,canEdit,currentUser}){
   const today=todayKey();
   const items=[];
   days.forEach(dayKey=>{
-    eventsOnDay(events,dayKey).filter(ev=>ev.category==="birthday"||ev.category==="anniversary").forEach(ev=>items.push({ev,dayKey}));
+    eventsOnDay(events,dayKey).filter(ev=>isYearlyCat(ev.category)).forEach(ev=>items.push({ev,dayKey}));
   });
   const [popupDay,setPopupDay]=useState(null);
   if(items.length===0)return null;
   items.sort((a,b)=>a.dayKey<b.dayKey?-1:1);
+  const mems=items.filter(x=>isMemorial(x.ev)).length;
+  const head=mems===0?"🎉 THIS WEEK":mems===items.length?"🕊️ THIS WEEK":"THIS WEEK";
   return(<div style={{marginBottom:big?16:14}}>
-    <div style={{fontSize:big?15:12,color:S.T.sub,fontFamily:"monospace",letterSpacing:"0.12em",marginBottom:8}}>🎉 THIS WEEK</div>
+    <div style={{fontSize:big?15:12,color:S.T.sub,fontFamily:"monospace",letterSpacing:"0.12em",marginBottom:8}}>{head}</div>
     <div style={{display:"flex",gap:big?14:10,flexWrap:"wrap"}}>
       {items.map(({ev,dayKey})=>{
         const c=catOf(ev);
         const isToday=dayKey===today;
+        if(isMemorial(ev)){
+          const since=yearsSince(ev,dayKey);
+          return(<div key={ev.id+dayKey} onClick={()=>setPopupDay(dayKey)} style={{cursor:"pointer",flex:`1 1 ${big?"200px":"160px"}`,background:MEMORIAL_COLOR+"10",border:`1px solid ${MEMORIAL_COLOR}40`,borderRadius:12,padding:big?"14px 16px":"10px 12px",textAlign:"center"}}>
+            {ev.photo
+              ?<img src={ev.photo} alt="" style={{width:big?52:36,height:big?52:36,borderRadius:"50%",objectFit:"cover",margin:"0 auto 6px",display:"block",opacity:0.9}}/>
+              :<div style={{fontSize:big?24:18,marginBottom:4,opacity:0.8}}>{c.emoji}</div>}
+            <div style={{fontSize:big?14:12,color:S.T.text}}>{displayTitle(ev,dayKey)}</div>
+            <div style={{fontSize:big?11:10,color:S.T.sub,marginTop:4,fontStyle:"italic"}}>{isToday?"Today":fmtDayShort(dayKey).split(",")[0]}{since?` · ${since}`:""}</div>
+          </div>);
+        }
         const accent=c.key==="anniversary"?"#E91E63":"#FF9800";
         const ringColor=isToday?GOLD:accent;
         return(<div key={ev.id+dayKey} onClick={()=>setPopupDay(dayKey)} style={{cursor:"pointer",flex:`1 1 ${big?"200px":"160px"}`,background:ringColor+"14",border:`1px solid ${ringColor}55`,borderRadius:12,padding:big?"14px 16px":"10px 12px",textAlign:"center"}}>
@@ -462,7 +488,7 @@ function UpcomingEvents({events,S,days=7,title="Coming Up",setEvents,canEdit,cur
   </div>);
 }
 
-// ── BIRTHDAY / ANNIVERSARY QUICK-ADD — just a name, type, date, optional year ──
+// ── BIRTHDAY / ANNIVERSARY / IN MEMORY QUICK-ADD — name, type, date, optional year ──
 function BirthdayQuickForm({S,onSave,onCancel}){
   const blank={title:"",category:"birthday",date:todayKey(),originYear:""};
   const [f,setF]=useState(blank);
@@ -474,25 +500,26 @@ function BirthdayQuickForm({S,onSave,onCancel}){
     setF(blank);
   };
   return(<div style={{...S.cardSm,border:`1px solid ${S.T.accent}55`}}>
-    <div style={{fontSize:14,color:S.T.accent,fontWeight:"bold",marginBottom:10}}>Add Birthday / Anniversary</div>
+    <div style={{fontSize:14,color:S.T.accent,fontWeight:"bold",marginBottom:10}}>Add a Yearly Date</div>
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:10,marginBottom:10}}>
       <div style={{gridColumn:"1/-1"}}>
-        <div style={S.label}>{f.category==="birthday"?"Whose birthday? *":"Whose/what anniversary? *"}</div>
-        <input style={S.input} placeholder={f.category==="birthday"?"e.g. Mary Beth":"e.g. Brad & Mary Beth, or Our Wedding"} value={f.title} onChange={e=>set("title",e.target.value)}/>
+        <div style={S.label}>{f.category==="birthday"?"Whose birthday? *":f.category==="memorial"?"Who are we remembering? *":"Whose/what anniversary? *"}</div>
+        <input style={S.input} placeholder={f.category==="birthday"?"e.g. Mary Beth":f.category==="memorial"?"e.g. Grandpa Joe":"e.g. Brad & Mary Beth, or Our Wedding"} value={f.title} onChange={e=>set("title",e.target.value)}/>
       </div>
-      <div>
+      <div style={{gridColumn:"1/-1"}}>
         <div style={S.label}>Type</div>
-        <div style={{display:"flex",gap:6}}>
+        <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
           <button type="button" onClick={()=>set("category","birthday")} style={{...S.btnGhost,flex:1,textAlign:"center",background:f.category==="birthday"?S.T.accent+"22":"transparent",border:`1px solid ${f.category==="birthday"?S.T.accent:S.T.border}`,color:f.category==="birthday"?S.T.accent:S.T.sub}}>🎂 Birthday</button>
           <button type="button" onClick={()=>set("category","anniversary")} style={{...S.btnGhost,flex:1,textAlign:"center",background:f.category==="anniversary"?S.T.accent+"22":"transparent",border:`1px solid ${f.category==="anniversary"?S.T.accent:S.T.border}`,color:f.category==="anniversary"?S.T.accent:S.T.sub}}>💍 Anniversary</button>
+          <button type="button" onClick={()=>set("category","memorial")} style={{...S.btnGhost,flex:1,textAlign:"center",background:f.category==="memorial"?MEMORIAL_COLOR+"22":"transparent",border:`1px solid ${f.category==="memorial"?MEMORIAL_COLOR:S.T.border}`,color:f.category==="memorial"?MEMORIAL_COLOR:S.T.sub}}>🕊️ In memory</button>
         </div>
       </div>
       <DateField S={S} label="Date *" value={f.date} onChange={v=>set("date",v)}/>
       <div>
-        <div style={S.label}>{f.category==="birthday"?"Year of Birth (optional)":"Year of Anniversary (optional)"}</div>
+        <div style={S.label}>{f.category==="birthday"?"Year of Birth (optional)":f.category==="memorial"?"Year they passed (optional)":"Year of Anniversary (optional)"}</div>
         <input style={S.input} type="number" placeholder="e.g. 1990" min="1900" max={new Date().getFullYear()} value={f.originYear} onChange={e=>set("originYear",e.target.value)}/>
       </div>
-      {f.title.trim()&&<div style={{gridColumn:"1/-1",fontSize:12,color:S.T.accent}}>
+      {f.title.trim()&&<div style={{gridColumn:"1/-1",fontSize:12,color:f.category==="memorial"?MEMORIAL_COLOR:S.T.accent}}>
         Will show as: <strong>{displayTitle({title:f.title.trim(),category:f.category,originYear:f.originYear?+f.originYear:null},f.date)}</strong>
       </div>}
     </div>
@@ -532,13 +559,15 @@ function CalendarTab({events,setEvents,currentUser,canEdit,S}){
   // (same trick upcomingEvents() uses for yearly-recurring events) so the list
   // reads as "who's coming up," not stuck on the year it was first added.
   const today=todayKey();
-  const celebrations=normalizeYearly((events||[]).filter(ev=>ev.category==="birthday"||ev.category==="anniversary"),today)
-    .sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+  const byNext=(a,b)=>a.date<b.date?-1:a.date>b.date?1:0;
+  const celebrations=normalizeYearly((events||[]).filter(isCelebration),today).sort(byNext);
+  const memorials=normalizeYearly((events||[]).filter(isMemorial),today).sort(byNext);
+  const yearlyCount=celebrations.length+memorials.length;
   const openDay=k=>{setSelected(k);setPopupDay(k);};
   return(<div>
     <div style={{display:"flex",gap:4,background:S.T.bg,borderRadius:10,padding:3,marginBottom:12,width:"fit-content"}}>
       <button onClick={()=>setView("month")} style={{padding:"7px 16px",borderRadius:8,border:"none",cursor:"pointer",fontFamily:"Georgia,serif",fontSize:13,background:view==="month"?S.T.accent:"transparent",color:view==="month"?"#0d0d08":S.T.sub,fontWeight:view==="month"?"bold":"normal"}}>📅 Month</button>
-      <button onClick={()=>setView("celebrations")} style={{padding:"7px 16px",borderRadius:8,border:"none",cursor:"pointer",fontFamily:"Georgia,serif",fontSize:13,background:view==="celebrations"?S.T.accent:"transparent",color:view==="celebrations"?"#0d0d08":S.T.sub,fontWeight:view==="celebrations"?"bold":"normal"}}>🎂 Birthdays{celebrations.length>0?` (${celebrations.length})`:""}</button>
+      <button onClick={()=>setView("celebrations")} style={{padding:"7px 16px",borderRadius:8,border:"none",cursor:"pointer",fontFamily:"Georgia,serif",fontSize:13,background:view==="celebrations"?S.T.accent:"transparent",color:view==="celebrations"?"#0d0d08":S.T.sub,fontWeight:view==="celebrations"?"bold":"normal"}}>🎂 Birthdays{yearlyCount>0?` (${yearlyCount})`:""}</button>
     </div>
     {view==="month"&&<>
       {canEdit&&!showForm&&<div style={{display:"flex",justifyContent:"flex-end",marginBottom:12}}>
@@ -552,14 +581,18 @@ function CalendarTab({events,setEvents,currentUser,canEdit,S}){
     </>}
     {view==="celebrations"&&<>
       {canEdit&&!showForm&&<div style={{display:"flex",justifyContent:"flex-end",marginBottom:12}}>
-        <button style={S.btn()} onClick={()=>setShowForm(true)}>+ Add Birthday / Anniversary</button>
+        <button style={S.btn()} onClick={()=>setShowForm(true)}>+ Add a Yearly Date</button>
       </div>}
       {showForm&&<BirthdayQuickForm S={S} onSave={addEvent} onCancel={()=>setShowForm(false)}/>}
       <div style={S.card}>
         <div style={S.h2}>All Birthdays & Anniversaries</div>
-        {celebrations.length===0&&<div style={{fontSize:13,color:S.T.sub,padding:"6px 0"}}>None added yet.{canEdit?" Tap Add Birthday / Anniversary to put one here.":""}</div>}
+        {celebrations.length===0&&<div style={{fontSize:13,color:S.T.sub,padding:"6px 0"}}>None added yet.{canEdit?" Tap Add a Yearly Date to put one here.":""}</div>}
         {celebrations.map(ev=><EventRow key={ev.id} ev={ev} S={S} showDate occKey={ev.date} onClick={()=>setPopupDay(ev.date)}/>)}
       </div>
+      {memorials.length>0&&<div style={{...S.card,border:`1px solid ${MEMORIAL_COLOR}40`}}>
+        <div style={{...S.h2,color:MEMORIAL_COLOR}}>🕊️ In Memory</div>
+        {memorials.map(ev=><EventRow key={ev.id} ev={ev} S={S} showDate occKey={ev.date} onClick={()=>setPopupDay(ev.date)}/>)}
+      </div>}
     </>}
     <EventDetailPopup dayKey={popupDay} events={events} setEvents={setEvents} currentUser={currentUser} canEdit={canEdit} S={S} onClose={()=>setPopupDay(null)}/>
   </div>);

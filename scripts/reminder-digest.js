@@ -1,7 +1,7 @@
 // Turns a store.dump() snapshot into the reminder emails for one morning.
 // Pure (no network, no sending) so tests/reminders.spec.js can cover it.
 import { D, DAYS, USERS, billPaid, canShowChoreRow, daysUntil, fmt, localISO, normalizeWeek, shortDate, sortOpenTodos, weekKeyOf } from "../src/constants.js";
-import { displayTitle, eventsOnDay, fmtTime } from "../src/eventUtils.js";
+import { displayTitle, eventsOnDay, fmtTime, yearsSince } from "../src/eventUtils.js";
 import { upkeepWeek } from "../src/upkeepJobs.js";
 
 const APP_URL = "https://justadivebum26.github.io/family-hub/";
@@ -132,8 +132,8 @@ const warrantyRow = w => ({
 
 const celebrationRows = (events, today) => [2, 3, 4, 5, 6, 7].flatMap(n => {
   const key = localISO(addDays(today, n));
-  return eventsOnDay(events, key).filter(ev => ev.category === "birthday" || ev.category === "anniversary")
-    .map(ev => ({ due: key, title: displayTitle(ev, key), meta: longDate(key) }));
+  return eventsOnDay(events, key).filter(ev => ["birthday", "anniversary", "memorial"].includes(ev.category))
+    .map(ev => ({ due: key, title: displayTitle(ev, key), meta: join([longDate(key), ev.category === "memorial" && yearsSince(ev, key)]) }));
 });
 
 // Bill names and amounts stay out of the subject, which shows on lock screens.
